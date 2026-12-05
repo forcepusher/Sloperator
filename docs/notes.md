@@ -5595,7 +5595,7 @@ not the text area) and one key down (Home); a posted WM_KEYDOWN for a letter typ
 | `render` | An SVG (SMIL) or a Three.js page drawn in Edge into a PNG, a clip or a .glb, frame by frame on a stopped clock, with a look and the page's errors (see Scenes: SVG and Three.js) |
 | `edit_picture` | An exact edit of a picture file with no model: a crop, another size, a turn, a mirror, its colours or another kind of file (PNG, JPEG, WebP), saved as a new file beside it (in an Image editor picture, its next version; see The Image editor panel) |
 | `edit_sound` | Cuts, keeps, fades, makes louder or quieter a stretch of a sound, or puts another sound in its place, saved as a new WAV beside it (in an Audio editor sound, its next version; see The Audio editor panel) |
-| `run_shell` | PowerShell on Windows, `sh` elsewhere |
+| `run_shell` | PowerShell on Windows, `sh` elsewhere; on Linux in a systemd scope of the chat's, its result listing what the command left running (see Programs a command leaves running) |
 | `ssh` | Commands on another computer over SSH, in a terminal that stays open between calls (see below) |
 | `copy` | Files and folders between this PC and an SSH host, or from one host to another (`user@host:/path`, as for scp), byte for byte |
 | `web_search` | Searches the web: titles, links and snippets (see below) |
@@ -5970,6 +5970,78 @@ settings, rows 36 px apart, switches 1,500 px right of them). `BB_CLICK_ZOOM=0` 
 zoom tool. With it, DeepSeek V4.1 Flash on munito hit 28 of 46 on the ten scenes of
 the comparison above (Unity 13 of 19), against 14 with the fresh look and 11 with neither, zooming
 before most clicks.
+
+
+### Programs a command leaves running
+On Linux every `run_shell` command runs in a systemd scope of its own, out of Sloperator's unit:
+`systemd-run --user --scope --collect --slice=sloperator-chats-<chat>.slice --unit=sloperator-<chat>-<run>.scope
+-p OOMPolicy=continue -- bash -c …` (`Platform.Linux/ChatScopes`). `<chat>` is the chat folder's name with
+`_` for `-` (a dash in a slice's name makes a slice inside a slice; the CLI without a chat uses
+`process<pid>`), `<run>` ten hex digits a command. So the slices are `sloperator.slice` →
+`sloperator-chats.slice` → one a chat, a scope a command in it.
+
+Why: on 2026-12-05 the kernel ran out of memory (30 GB, 512 MB swap) with four QEMU machines the agent had
+started (4, 4, 6 and 5.3 GB) and ended the biggest. They were in Sloperator's own unit
+(`app-dev.sloperator.Sloperator@….service`, as the desktop starts it), `setsid -f` leaving them in its
+cgroup, and systemd's default `OOMPolicy=stop` then stopped the whole unit: Sloperator closed after 36 hours,
+with nothing in its logs (a SIGKILL). `journalctl -k | grep -iA3 "invoked oom-killer"` shows such a case.
+In a scope of its own the kernel ends the program and Sloperator goes on.
+
+systemd-run execs the shell in the scope: the same pid (so the timeout's `Kill(entireProcessTree)` still
+works), output and exit code. It cost 11 ms a command here (64 ms for five against 9 ms for bare bash).
+Whether it can be used is tried once, a scope running `true`; where it can't (no user manager, a container),
+the plain shell. Either way the command gets `SLOPERATOR_CHAT` and `SLOPERATOR_RUN` in its environment.
+
+Once the shell has ended (and the 2 s for its output pipes), the processes still in the scope's cgroup
+(`cgroup.procs` in its folder under `/sys/fs/cgroup` and below it; the folder is the user manager's cgroup,
+asked once with `systemctl --user show -p ControlGroup -- -.slice`, then the slices' names) are
+what it left running; without scopes, the user's processes with its `SLOPERATOR_RUN` in `/proc/*/environ`
+(one that cleared its environment is missed). The result gets a line a process, biggest first (eight at
+most): pid, name, resident memory (`/proc/<pid>/statm`), command line; and that they run until ended by
+their pid. The tool's description says the result lists them and to end what the task no longer needs,
+above all virtual machines.
+
+**On Windows** (`Platform.Windows/ChatJobs`) there is no such crash to keep apart from: no kernel ends a program
+for memory and systemd its parent with it, allocations just fail. But programs left running pile up just the
+same, so a chat's commands go into a job object of its own, `Local\Sloperator-chat-<chat>`. `ShellTool` hands
+the PowerShell it started to the platform at once (`ShellStarted`), which assigns it to the job: PowerShell
+takes a few hundred milliseconds to start before it runs the command, so it is in before it can start
+anything, and what it starts after is in the job too, Start-Process and all. The job has no kill-on-close:
+a program the user kept outlives Sloperator, and the job by its name while they keep it (a later run opens it
+with `OpenJobObjectW`; not checked). What a command left running is the job's processes
+(`JobObjectBasicProcessIdList`) less those in it as the command started; a chat's programs are all of them,
+with their working set as memory and the command line from `ProcessCommandLine`. A console program's
+`conhost` is left out of the list: it goes with the program. Stop posts WM_CLOSE to each one's visible
+windows, then ends what is still there after 5 s with `Process.Kill`, so an editor that asks whether to save
+loses its unsaved work after 5 s. Not in the job: what Windows starts for a command outside it (a file opened
+in a Word already running, Store apps) and programs that break away from their job.
+`ChatProgramsTests` runs a command that leaves one program (`ping` on Windows, `sleep` on Linux) and checks
+the result, the list and Stop. It passed on Linux, and on Windows 10 22H2 (Russian, in a QEMU VM, 2026-12-05)
+in 6 s: `ping` has no window, so it took the 5 s wait and `Process.Kill`. The same run found sizes written
+"6,0 GB" in a Russian Windows, to the model too: `LeftProgram.Size` writes them with a point in any language now.
+
+**In the window** (`MainWindowViewModel.Programs`): over the message box, a chip with the chat's programs
+(every process in its slice, or with its `SLOPERATOR_CHAT`), "3 programs running · 9.4 GB", only while
+there are some. Its dot is the accent, red over 30% of the PC's memory (`GC.GetGCMemoryInfo().TotalAvailableMemoryBytes`),
+a warning before the kernel ends something. A click opens the list, biggest first: name, pid, command line
+(the whole of it in the tooltip), memory, Stop; Stop all over it. It is looked at off the UI thread every
+5 s, after every run_shell call, and when the chat on screen changes; with the same pids in the same order
+the rows stay and only their memory changes, so nothing flickers under the pointer. A command in progress
+shows in it too, for the seconds it runs. Stop sends SIGTERM, so a machine or an editor closes as it
+would, and SIGKILL to what is still there 5 s later (measured: a process ignoring SIGTERM ended at 5.03 s).
+
+Leaving a chat (New chat, another from History) or deleting one, with programs of it still running, puts a
+card over the box: "\"Debian lab\" left 3 programs running (2 × qemu-system-x86, kate), 9.4 GB of memory.
+Stop them, or keep them running?" ("it" for one), Stop them (Stop it) and Keep running. Checked in the
+app 2026-12-05 (the dev build, its clicks made by sloperator-cli): the chip came after the agent's
+`setsid -f sleep 600`, its list showed the sleep, Stop ended it and the chip went; New chat with a program
+running asked, and Stop them ended it. It doesn't hold up the leaving: the next
+chat is already there, and a later one replaces it. Kept, they show in that chat's chip when it is opened again.
+Programs with a window aren't told from those without: `ScreenWindow` has no pid.
+
+Still to do: closing the window doesn't ask, finding the scopes of an earlier run at start with a list of
+what was kept running, a memory limit on `sloperator.slice`. Programs in
+scopes outlive Sloperator when it quits, as `setsid -f` ones mostly did.
 
 
 ### Folder index

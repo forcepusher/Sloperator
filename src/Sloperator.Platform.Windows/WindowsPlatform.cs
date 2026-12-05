@@ -191,6 +191,15 @@ public sealed class WindowsPlatform : IPlatformServices
         return true;
     }
 
+    /// <summary>The chat's commands in a job object of its own (see <see cref="ChatJobs"/>).</summary>
+    public void ShellStarted(Process process, ShellGroup group) => ChatJobs.Assign(process, group);
+
+    public IReadOnlyList<LeftProgram> LeftRunning(ShellGroup group) => ChatJobs.LeftRunning(group);
+
+    public IReadOnlyList<LeftProgram> ChatPrograms(string chat) => ChatJobs.ChatPrograms(chat);
+
+    public void StopPrograms(IReadOnlyList<int> pids) => ChatJobs.Stop(pids);
+
     public ProcessStartInfo CreateShellStartInfo(string command)
     {
         // -EncodedCommand sidesteps every quoting problem; the setup and the exit code are PowerShellScript's.

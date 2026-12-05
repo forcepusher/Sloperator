@@ -1095,6 +1095,56 @@
     <!-- Input -->
     <Border x:Name="InputRow" Grid.Row="5" Padding="16,8,16,16">
       <StackPanel MaxWidth="860" Spacing="8">
+        <!-- A chat left or deleted with programs its commands started still running: Stop them, or keep them. -->
+        <Border Classes="card" Padding="14,12" IsVisible="{Binding LeftChatQuestion, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <StackPanel Spacing="10" DataContext="{Binding LeftChatQuestion}" x:DataType="vm:LeftChatQuestion">
+            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+              <Button Classes="ghost" Content="Keep running" Command="{Binding KeepCommand}" />
+              <Button Classes="primary" Content="{Binding StopText}" Command="{Binding StopThemCommand}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+        <!-- What this chat's commands left running: a chip with their count and memory (its dot red over 30% of
+             the PC's memory), opening to a list with Stop on each (see MainWindowViewModel.Programs). -->
+        <StackPanel Spacing="6" IsVisible="{Binding HasRunningPrograms}">
+          <Button Classes="flat" Background="{StaticResource BbChip}" CornerRadius="8" Padding="10,5" HorizontalAlignment="Left"
+                  Command="{Binding ToggleProgramsCommand}" ToolTip.Tip="Programs this chat's commands started that are still running">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{StaticResource BbAccent}" IsVisible="{Binding !RunningHeavy}" />
+              <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{StaticResource BbError}" IsVisible="{Binding RunningHeavy}" />
+              <TextBlock Text="{Binding RunningSummary}" VerticalAlignment="Center" />
+              <PathIcon Width="10" Height="10" VerticalAlignment="Center" Foreground="{StaticResource BbMuted}" IsVisible="{Binding !ProgramsOpen}"
+                        Data="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z" />
+              <PathIcon Width="10" Height="10" VerticalAlignment="Center" Foreground="{StaticResource BbMuted}" IsVisible="{Binding ProgramsOpen}"
+                        Data="M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6z" />
+            </StackPanel>
+          </Button>
+          <Border Classes="card" Padding="14,10" IsVisible="{Binding ProgramsOpen}">
+            <StackPanel Spacing="4">
+              <DockPanel>
+                <Button DockPanel.Dock="Right" Classes="ghost small" Content="Stop all" Command="{Binding StopAllProgramsCommand}" />
+                <TextBlock Text="Left running by this chat" VerticalAlignment="Center" />
+              </DockPanel>
+              <ItemsControl ItemsSource="{Binding RunningPrograms}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:RunningProgramRow">
+                    <Border BorderBrush="{StaticResource BbLine}" BorderThickness="0,1,0,0" Padding="0,7">
+                      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+                        <StackPanel Spacing="1">
+                          <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Classes="muted" FontSize="12" Text="{Binding CommandLine}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding CommandLine}" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="1" Text="{Binding Size}" VerticalAlignment="Center" />
+                        <Button Grid.Column="2" Classes="ghost small" Content="Stop" Command="{Binding StopCommand}" IsEnabled="{Binding !Stopping}" VerticalAlignment="Center" />
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </StackPanel>
         <!-- Auto picked a dearer model than the one in use: Switch, or stay on it; with no answer in 10 s
              Auto's pick is taken, the bar under the buttons running down to it (the mockups' third design). -->
         <Border Classes="card" Padding="14,12,14,0" ClipToBounds="True" IsVisible="{Binding SwitchQuestion, Converter={x:Static ObjectConverters.IsNotNull}}">

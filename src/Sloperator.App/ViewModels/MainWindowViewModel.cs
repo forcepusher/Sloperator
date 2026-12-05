@@ -90,6 +90,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAgentObserv
             OnPropertyChanged(nameof(HasAttachments));
             SendCommand.NotifyCanExecuteChanged();
         };
+        WatchPrograms();
         Queued.CollectionChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(HasQueued));
@@ -307,6 +308,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAgentObserv
         if (_closed)
             return Task.CompletedTask;
         _closed = true;
+        StopWatchingPrograms();
         // A chat is saved at every step and when its run ends, so only one in progress needs it here;
         // what the stopped run still reports is dropped, as the chat may be opened in another window.
         // Not a run that is ending for a chat this window has left: the chat on screen never ran.
