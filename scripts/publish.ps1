@@ -10,13 +10,18 @@
 
   -Folder: the classic self-contained folder (exe + DLLs), handy for debugging.
 
+  -Cli: publish\sloperator-cli.exe instead, the console runner (one task per run, for scripts and AI
+  agents), made the same way; put next to Sloperator.exe, it uses the app's SloperatorData.
+
 .EXAMPLE
   ./scripts/publish.ps1           # publish/Sloperator.exe
   ./scripts/publish.ps1 -Folder   # publish/Sloperator-win-x64/
+  ./scripts/publish.ps1 -Cli      # publish/sloperator-cli.exe
 #>
 param(
     [string]$Runtime = "win-x64",
-    [switch]$Folder
+    [switch]$Folder,
+    [switch]$Cli
 )
 
 $ErrorActionPreference = "Stop"
@@ -36,6 +41,11 @@ trap {
 
 $root = Split-Path $PSScriptRoot
 $project = Join-Path $root "src/Sloperator.App/Sloperator.App.csproj"
+$name = "Sloperator"
+if ($Cli) {
+    $project = Join-Path $root "src/Sloperator.Cli/Sloperator.Cli.csproj"
+    $name = "sloperator-cli"
+}
 $publishRoot = Join-Path $root "publish"
 
 # The portable SDK in .dev\dotnet when none is installed.
@@ -50,7 +60,7 @@ function Publish([string]$out, [string[]]$extra) {
 }
 
 if ($Folder) {
-    $out = Join-Path $publishRoot "Sloperator-$Runtime"
+    $out = Join-Path $publishRoot "$name-$Runtime"
     Publish $out @()
     New-Item -ItemType Directory -Force (Join-Path $out "SloperatorData") | Out-Null
     Write-Host "Portable folder ready: $out"
@@ -84,8 +94,8 @@ try {
     $second = Join-Path $stage "second"
     Publish $second ($singleFile + "-p:RuntimePayload=$packed")
     New-Item -ItemType Directory -Force $publishRoot | Out-Null
-    $exe = Join-Path $publishRoot "Sloperator.exe"
-    Copy-Item (Join-Path $second "Sloperator.exe") $exe -Force
+    $exe = Join-Path $publishRoot "$name.exe"
+    Copy-Item (Join-Path $second "$name.exe") $exe -Force
     Write-Host ("Single-file build ready: {0} ({1:N0} MB)" -f $exe, ((Get-Item $exe).Length / 1MB))
 }
 finally {

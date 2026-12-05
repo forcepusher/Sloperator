@@ -7849,6 +7849,7 @@ bash scripts/publish.sh --folder  # classic self-contained folder in publish/Slo
 dotnet run --project src/Sloperator.Cli -- --yes "open notepad and type hello"   # headless run
 dotnet run --project src/Sloperator.Cli -- --yes --attach photo.jpg "make it a watercolor"   # with a file, as if dropped on the window
 dotnet run --project src/Sloperator.Cli -- --yes --then "brighter" --then "@20 and bigger" "make a lighthouse picture"   # a chat played again: each --then once the run before it ends, "@N" N seconds into it
+dotnet run --project src/Sloperator.Cli -- --yes --quiet "how many PDFs are in ~/Downloads"   # only the log's path, the final reply and a summary line
 ./scripts/agent-tasks.ps1         # real desktop task suite (drives your mouse and keyboard)
 ./scripts/game2048-test.ps1       # long run: Sloperator writes, play-tests and fixes its own 2048
 ./scripts/sysadmin-vm.ps1         # once: the portable Debian lab VM (QEMU in .dev/sysadmin-lab, nothing installed)
@@ -7857,6 +7858,31 @@ dotnet run --project src/Sloperator.Cli -- --yes --then "brighter" --then "@20 a
 ./scripts/index-bench.ps1 -Settings .dev\index-bench\qwen\SloperatorData\settings.json -Label qwen   # code tasks with and without the folder index (--no-index), see docs/folder-index-benchmark.md
 ./scripts/comfy-test.ps1          # Sloperator makes a picture, a video, sounds, music, speech and a 3D model with this PC's ComfyUI
 ```
+
+### sloperator-cli for scripts and AI agents
+`publish.ps1 -Cli` and `publish.sh --cli` make `publish/sloperator-cli(.exe)` the way the app is made:
+one file, trimmed (`TrimMode=full`, `EnableTrimAnalyzer` in the project, no trim warnings) and compressed,
+its native libraries (libSkiaSharp, libHarfBuzzSharp, the same two as the app's) packed by
+`pack-runtime.cs` and embedded. The CLI compiles the app's `PortableRuntime.cs` (linked) and unpacks
+them into `SloperatorData/cli-runtime`, not the app's `runtime`: the two payloads differ (each stamp
+is its exe's module id), so in one folder they would unpack over each other, and the app deletes
+`runtime-*` folders it doesn't use. Measured on Linux (5 December 2026): 26 MB, against 99 MB
+untrimmed; 1 min 46 s to publish.
+
+A published (Release) CLI keeps its data beside itself, as the app: next to `Sloperator.exe` it has the
+app's settings, keys and MCP servers with no `--root`. Debug builds still use the repository's `.dev/`,
+which the test scripts rely on. Before, every build looked for the repository first.
+
+`--help` prints every option with what it does (`CliHelp.Options`), as an agent that finds the program
+learns its options from there; it was only the usage line, and the options were explained in a comment.
+
+`--quiet` is for a caller that pays for what it reads, such as another agent (Claude Code handing a
+desktop task to Sloperator, whose own model does the clicking): the console gets `[log] <path>` first,
+then each run's last reply (the last text the model said, from the message or, when the server leaves
+`Content` empty, from what it streamed), then one `[done]` line with the reason, time and tool counts.
+Everything else, as without it, goes to `run.log` in the run's own scratch folder; stderr is left alone,
+and an `[approve?]` question still goes to the console. Tried on 5 December 2026 on Kilo's free model
+(Linux): "how many .md files in docs" printed 5 lines, its log had 53.
 
 The unit tests that put windows on the real screen and capture it (`WindowsCaptureTests`,
 `WindowMoveTests`, `DesktopIntegrationTests`) are in the `RealScreen` collection, which runs alone

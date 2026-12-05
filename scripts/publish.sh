@@ -4,17 +4,21 @@
 # Default: one trimmed, compressed publish/Sloperator with its native libraries embedded.
 # --folder: the classic self-contained folder in publish/Sloperator-linux-x64, handy for debugging.
 # --runtime RID: publish for another Linux runtime (default: linux-x64).
+# --cli: publish/sloperator-cli instead, the console runner (one task per run, for scripts and AI agents),
+#        made the same way; put next to Sloperator, it uses the app's SloperatorData.
 set -euo pipefail
 
 runtime="linux-x64"
 folder=false
+cli=false
 
 usage() {
     cat <<'EOF'
-Usage: bash scripts/publish.sh [--runtime RID] [--folder]
+Usage: bash scripts/publish.sh [--runtime RID] [--folder] [--cli]
 
   -r, --runtime RID  Linux runtime to publish for (default: linux-x64)
   -f, --folder       Make a self-contained folder instead of one executable
+  -c, --cli          Publish sloperator-cli, the console runner, instead of the app
   -h, --help         Show this help
 EOF
 }
@@ -35,6 +39,10 @@ while (($#)); do
             ;;
         -f|--folder)
             folder=true
+            shift
+            ;;
+        -c|--cli)
+            cli=true
             shift
             ;;
         -h|--help)
@@ -62,6 +70,11 @@ fi
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 project="$root/src/Sloperator.App/Sloperator.App.csproj"
+name="Sloperator"
+if $cli; then
+    project="$root/src/Sloperator.Cli/Sloperator.Cli.csproj"
+    name="sloperator-cli"
+fi
 publish_root="$root/publish"
 
 # The portable SDK in .dev/dotnet when none is installed.
@@ -82,7 +95,7 @@ publish() {
 }
 
 if $folder; then
-    out="$publish_root/Sloperator-$runtime"
+    out="$publish_root/$name-$runtime"
     publish "$out"
     mkdir -p "$out/SloperatorData"
     echo "Portable folder ready: $out"
@@ -119,8 +132,8 @@ dotnet run "$root/scripts/pack-runtime.cs" -- "$payload_dir" "$packed"
 second="$stage/second"
 publish "$second" "${single_file[@]}" "-p:RuntimePayload=$packed"
 mkdir -p "$publish_root"
-exe="$publish_root/Sloperator"
-cp "$second/Sloperator" "$exe"
+exe="$publish_root/$name"
+cp "$second/$name" "$exe"
 chmod +x "$exe"
 size=$(stat -c %s "$exe")
 printf 'Single-file build ready: %s (%d MB)\n' "$exe" "$(((size + 524288) / 1048576))"

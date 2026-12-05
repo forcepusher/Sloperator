@@ -5,21 +5,7 @@ using Sloperator.Core.Platform;
 using Sloperator.Core.Settings;
 using Sloperator.Core.Tools;
 
-// Usage: sloperator-cli [--root DIR] [--url URL] [--model ID] [--effort LEVEL] [--yes] [--save-shots DIR] [--full-results] [--attach FILE]... [--then TEXT]... [--no-index] "task"
-//   --help        this line
-//   --root       portable folder (default: SLOPERATOR_HOME, else .dev/ when run from the repository, else the exe folder);
-//                 its SloperatorData/mcp.json lists the MCP servers to start, as in the app
-//   --url/--model override the server address and model saved in SloperatorData/settings.json; with no model, or one the
-//                 server doesn't offer, the cheapest of the strongest models it offers is used
-//   --effort      how hard the model thinks: low, medium, high, xhigh or max (saved: medium), for a model that takes it
-//   --yes         approve risky tools without asking
-//   --save-shots  write every screenshot the model sees to DIR
-//   --full-results  log each tool result whole, not just its start and end
-//   --attach     send a file with the task, as one dropped on the app's window (once per file)
-//   --then        a later message of the same chat, sent when the run before it is over (once per message, in
-//                 order); "@N text" is typed N seconds into that run instead, as a message sent while the agent
-//                 works, so a recorded chat can be played again
-//   --no-index    leave index_folder out (the tool, its prompt line and its note), to measure what the index changes
+// Usage, and what each option does: Help, at the end, which --help prints.
 
 // UTF-8 also when redirected to a log file, so scripts can show the log as it is written.
 Console.OutputEncoding = System.Text.Encoding.UTF8;
@@ -34,12 +20,20 @@ string? Take(string flag)
 }
 bool Flag(string flag) => argsList.Remove(flag);
 
-var root = Take("--root") ?? AppPaths.FindRoot(useRepositoryDevFolder: true);
+#if DEBUG
+const bool debugBuild = true;
+#else
+const bool debugBuild = false;
+#endif
+// As the app: a debug build keeps its data in the repository's .dev/, a published one beside itself, so
+// a sloperator-cli put next to Sloperator.exe works with the app's settings, keys and MCP servers.
+var root = Take("--root") ?? AppPaths.FindRoot(useRepositoryDevFolder: debugBuild);
 var shotsDir = Take("--save-shots");
 var urlOverride = Take("--url");
 var modelOverride = Take("--model");
 var effortOverride = Take("--effort");
 var autoYes = Flag("--yes");
+var quiet = Flag("--quiet");
 var fullResults = Flag("--full-results");
 var noIndex = Flag("--no-index");
 var attached = new List<string>();
@@ -49,12 +43,12 @@ var followUps = new Queue<string>();
 while (Take("--then") is { } later)
     followUps.Enqueue(later);
 var task = string.Join(' ', argsList);
-const string Usage = "Usage: sloperator-cli [--root DIR] [--url URL] [--model ID] [--effort LEVEL] [--yes] [--save-shots DIR] [--full-results] " +
+const string Usage = "Usage: sloperator-cli [--root DIR] [--url URL] [--model ID] [--effort LEVEL] [--yes] [--quiet] [--save-shots DIR] [--full-results] " +
                      "[--attach FILE]... [--then TEXT]... [--no-index] \"task\"";
 // "--help" was taken for a task and sent to the model, which answered it (2026-11-10).
 if (argsList is ["--help" or "-h" or "-?" or "/?"])
 {
-    Console.WriteLine(Usage);
+    Console.WriteLine(Usage + "\n" + CliHelp.Options);
     return 0;
 }
 // An option misspelt ("--modle") is not the start of a task.
@@ -77,6 +71,22 @@ if (attached.FirstOrDefault(f => !File.Exists(f) && !Directory.Exists(f)) is { }
 
 var paths = AppPaths.Open(root);
 paths.EnsureCreated();
+// The single-file build's native libraries, before anything draws with Skia.
+Sloperator.App.PortableRuntime.Prepare(paths, "cli-runtime");
+// A folder of this chat's own for capture_result's pictures: in one shared by every run, "compare 1"
+// took another chat's first capture (a Sales table for a budget), and the numbers ran on past 100.
+var chatFolder = Path.Combine(paths.ScratchDir, "cli", $"{DateTime.Now:yyyyMMdd-HHmmss}-{Environment.ProcessId}");
+// --quiet: what the run prints goes to run.log in that folder (left open, the process closes it). The
+// console keeps the log's path, first, so a run that ends early still says where its lines went; the
+// replies and the summary; the questions of a run without --yes; and errors, as stderr stays as it is.
+var console = Console.Out;
+if (quiet)
+{
+    Directory.CreateDirectory(chatFolder);
+    var logPath = Path.Combine(chatFolder, "run.log");
+    Console.SetOut(new StreamWriter(logPath, append: false, new System.Text.UTF8Encoding(false)) { AutoFlush = true });
+    console.WriteLine($"[log] {logPath}");
+}
 var settings = new SettingsStore(paths).Load();
 #if WINDOWS
 IPlatformServices platform = new Sloperator.Platform.Windows.WindowsPlatform();
@@ -176,11 +186,8 @@ catch (OperationCanceledException)
 using var ssh = new Sloperator.Core.Ssh.SshHosts(paths.KnownHostsFile);
 var backend = BackendConnection.Create(http, settings.Server);
 await backend.Client.SpeaksMessagesAsync(cts.Token);
-// A folder of this chat's own for capture_result's pictures: in one shared by every run, "compare 1"
-// took another chat's first capture (a Sales table for a budget), and the numbers ran on past 100.
-var chatFolder = Path.Combine(paths.ScratchDir, "cli", $"{DateTime.Now:yyyyMMdd-HHmmss}-{Environment.ProcessId}");
 var session = AgentSetup.Create(backend, platform, agent, paths, mcp, ssh, folderIndex: !noIndex, chatDirectory: chatFolder);
-var observer = new ConsoleObserver(autoYes, shotsDir, fullResults);
+var observer = new ConsoleObserver(autoYes, shotsDir, fullResults, console);
 
 var t0 = DateTime.UtcNow;
 if (attached.Count > 0)
@@ -207,8 +214,11 @@ for (var turn = 1; ; turn++)
         }));
     }
     var turnStart = DateTime.UtcNow;
+    observer.LastReply = null;
     await session.RunAsync(input, observer, cts.Token);
     runEnded.Cancel();
+    if (quiet && observer.LastReply is { } reply)
+        console.WriteLine("\n" + reply.Trim());
     var notTyped = (await Task.WhenAll(typedMeanwhile)).OfType<UserInput>();
     var late = session.TakeUndelivered();
     late.AddRange(notTyped);
@@ -225,6 +235,9 @@ for (var turn = 1; ; turn++)
 }
 Console.WriteLine($"\n[done] {observer.Reason} in {(DateTime.UtcNow - t0).TotalSeconds:0}s, {observer.Steps} model calls, {observer.ToolCalls} tool calls, {observer.ToolErrors} tool errors");
 if (observer.Detail is { } d) Console.WriteLine("[done] " + d);
+if (quiet)
+    console.WriteLine($"\n[done] {observer.Reason} in {(DateTime.UtcNow - t0).TotalSeconds:0}s, {observer.ToolCalls} tool calls, {observer.ToolErrors} tool errors"
+        + (observer.Detail is { } why ? $": {why}" : ""));
 // A ComfyUI the task started is closed after its jobs, which may still be running.
 if (Sloperator.Core.Comfy.ComfyHub.For(paths.ComfyDir).Closing is { IsCompleted: false } closing)
 {
@@ -238,8 +251,13 @@ return observer.Reason == AgentStopReason.Completed ? 0 : 1;
 /// Prints the run as it happens. Every line carries the time, so a log
 /// shows where the seconds go between steps: waiting for the server, writing the reply, tools.
 /// </summary>
-internal sealed class ConsoleObserver(bool autoYes, string? shotsDir, bool fullResults) : IAgentObserver
+internal sealed class ConsoleObserver(bool autoYes, string? shotsDir, bool fullResults, TextWriter console) : IAgentObserver
 {
+    private readonly System.Text.StringBuilder _said = new();
+
+    /// <summary>The last thing the model said to the user in this run, for --quiet.</summary>
+    public string? LastReply { get; set; }
+
     private StreamChannel? _channel;
     private int _shot;
     private DateTime _requestStart = DateTime.Now;
@@ -260,6 +278,7 @@ internal sealed class ConsoleObserver(bool autoYes, string? shotsDir, bool fullR
         _channel = null;
         _requestStart = DateTime.Now;
         _firstToken = null;
+        _said.Clear();
         Console.WriteLine($"\n── step {step} · {Now} ──");
     }
 
@@ -275,6 +294,7 @@ internal sealed class ConsoleObserver(bool autoYes, string? shotsDir, bool fullR
             _channel = delta.Channel;
         }
         if (delta.Channel == StreamChannel.Reasoning) Console.ForegroundColor = ConsoleColor.DarkGray;
+        else _said.Append(delta.Text);
         Console.Write(delta.Text);
         Console.ResetColor();
     }
@@ -282,6 +302,9 @@ internal sealed class ConsoleObserver(bool autoYes, string? shotsDir, bool fullR
     public void OnAssistantMessage(ChatMessage message)
     {
         Console.WriteLine();
+        var text = string.IsNullOrWhiteSpace(message.Content) ? _said.ToString() : message.Content;
+        if (!string.IsNullOrWhiteSpace(text))
+            LastReply = text;
         var done = DateTime.Now;
         // The counts also for a reply of tool calls alone, which streams no text: a benchmark adding
         // up the tokens missed those steps.
@@ -299,7 +322,7 @@ internal sealed class ConsoleObserver(bool autoYes, string? shotsDir, bool fullR
     public async Task<bool> RequestApprovalAsync(ToolCall call, Tool tool, string summary, CancellationToken ct)
     {
         if (autoYes) return true;
-        Console.Write($"[approve?] {summary} [y/N] ");
+        console.Write($"[approve?] {summary} [y/N] "); // on the console also with --quiet, or it would wait unseen
         // Pause/Break or Ctrl+C stops the run while it asks; the run waited for Enter first.
         var answer = await Task.Run(Console.ReadLine, CancellationToken.None).WaitAsync(ct);
         return answer?.Trim().ToLowerInvariant() is "y" or "yes";
@@ -360,4 +383,36 @@ internal sealed class ConsoleObserver(bool autoYes, string? shotsDir, bool fullR
         Reason = reason;
         Detail = detail;
     }
+}
+
+/// <summary>What --help prints under the usage line: another program or AI agent learns the options from it.</summary>
+internal static class CliHelp
+{
+    public const string Options = """
+
+        Runs one task with Sloperator's agent, its tools and the model in its settings, and prints the run.
+        It uses the real mouse and keyboard when the task needs them; Pause/Break or Ctrl+C stops it.
+        Exit code: 0 when the task ran to its end, 1 when it stopped or failed, 2 for wrong arguments.
+
+          --root DIR      the portable folder whose SloperatorData (settings, keys, mcp.json) to use; default:
+                          SLOPERATOR_HOME, else this program's folder (a debug build: the repository's .dev/),
+                          so next to Sloperator.exe it uses the app's settings
+          --url URL       the model server instead of the one saved in the settings
+          --model ID      the model instead of the saved one; with none, or one the server doesn't offer, the
+                          cheapest of the strongest models it offers
+          --effort LEVEL  how hard the model thinks: low, medium, high, xhigh or max, for a model that takes it
+          --yes           approve risky tools without asking (otherwise each one asks here, y/N)
+          --quiet         print only where the full log is, the agent's final reply and a one-line summary;
+                          every step, call and result goes to that log. For a caller that pays for what it
+                          reads, such as another AI agent
+          --save-shots DIR  write every screenshot the model sees to DIR
+          --full-results  log each tool result whole, not just its start and end
+          --attach FILE   send a file or folder with the task, as one dropped on the app's window (once per file)
+          --then TEXT     a later message of the same chat, sent when the run before it is over (once per
+                          message, in order); "@N text" is sent N seconds into that run instead, as a message
+                          typed while the agent works
+          --no-index      leave the folder index out, to measure what it changes
+
+        Example: sloperator-cli --yes --quiet "how many PDFs are in my Downloads folder"
+        """;
 }

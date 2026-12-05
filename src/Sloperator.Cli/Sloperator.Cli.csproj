@@ -19,6 +19,21 @@
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
   </PropertyGroup>
 
+  <!-- The publish scripts (publish.ps1 -Cli, publish.sh with cli) make one trimmed executable, as for the app: flag code
+       that needs reflection while it is written. -->
+  <PropertyGroup>
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+  </PropertyGroup>
+
+  <!-- The app's unpacking of the native libraries (Skia, HarfBuzz), packed by the publish scripts and
+       unpacked on first run into SloperatorData/cli-runtime, never into the system's temp folder. -->
+  <ItemGroup>
+    <Compile Include="..\Sloperator.App\PortableRuntime.cs" Link="PortableRuntime.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(RuntimePayload)' != ''">
+    <EmbeddedResource Include="$(RuntimePayload)" LogicalName="Sloperator.runtime.br" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Sloperator.Core\Sloperator.Core.csproj" />
     <ProjectReference Include="..\Sloperator.Platform.Windows\Sloperator.Platform.Windows.csproj" Condition="$([MSBuild]::IsOSPlatform('Windows'))" />

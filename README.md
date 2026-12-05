@@ -63,6 +63,15 @@ For SVG and 3D pictures and clips install Chrome or Chromium; for sound and vide
 The Web preview panel and ComfyUI's one-click install are Windows only.
 Under Wayland it types with the keys of your layouts, US English and Russian for now.
 
+## For scripts and AI agents
+`sloperator-cli` runs one task from a terminal, with the settings of the Sloperator it sits next to.
+With `--quiet` it prints only the answer, so another AI agent can hand Sloperator a desktop task
+and read a few lines. `sloperator-cli --help` lists the options. Build it as below.
+
+```sh
+sloperator-cli --yes --quiet "how many PDFs are in my Downloads folder"
+```
+
 ## Building (you don't have to, download from [Releases](https://github.com/forcepusher/Sloperator/releases))
 You need the .NET 10 SDK, on Windows or Linux.
 
@@ -73,12 +82,14 @@ dotnet test              # unit tests
 
 On Windows:
 ```powershell
-./scripts/publish.ps1    # makes publish/Sloperator.exe
+./scripts/publish.ps1        # makes publish/Sloperator.exe
+./scripts/publish.ps1 -Cli   # makes publish/sloperator-cli.exe
 ```
 
 On Linux:
 ```bash
-bash scripts/publish.sh  # makes publish/Sloperator
+bash scripts/publish.sh        # makes publish/Sloperator
+bash scripts/publish.sh --cli  # makes publish/sloperator-cli
 ```
 
 Details are in [docs/notes.md](docs/notes.md), which is meant to be read by LLMs, not people.

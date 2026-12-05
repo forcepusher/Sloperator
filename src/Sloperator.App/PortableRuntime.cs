@@ -14,6 +14,8 @@ namespace Sloperator.App;
 /// (scripts/pack-runtime.cs: 2.4 MB less than the zip's own compression); on first
 /// run (or after an update) they are unpacked into <c>SloperatorData/runtime</c> next to the exe, never
 /// into %TEMP%, so the app stays portable and leaves nothing elsewhere on the system.
+/// sloperator-cli is built with this file too, and unpacks its own into <c>SloperatorData/cli-runtime</c>:
+/// beside the app in one folder, each keeps its libraries while the other runs or is updated.
 /// </remarks>
 internal static class PortableRuntime
 {
@@ -35,9 +37,11 @@ internal static class PortableRuntime
     private static AppPaths? _paths;
 
     /// <summary>Unpacks the embedded payload if this build has one, then points native loading at it.</summary>
-    public static void Prepare(AppPaths paths)
+    /// <param name="folder">The folder in SloperatorData to unpack into: the app's own unless named.</param>
+    public static void Prepare(AppPaths paths, string folder = "runtime")
     {
-        var dir = paths.RuntimeDir;
+        var home = Path.Combine(paths.DataDir, folder);
+        var dir = home;
         using (var payload = Assembly.GetExecutingAssembly().GetManifestResourceStream(PayloadName))
         {
             if (payload is null)
@@ -61,7 +65,7 @@ internal static class PortableRuntime
                 // A SloperatorData folder that takes nothing (Program Files) fails beside them too, and says so.
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && Directory.Exists(dir))
                 {
-                    dir = Path.Combine(paths.DataDir, $"runtime-{moduleId.ToString("N")[..8]}");
+                    dir = Path.Combine(paths.DataDir, $"{folder}-{moduleId.ToString("N")[..8]}");
                     if (!Unpacked(dir, version))
                     {
                         payload.Position = 0;
@@ -70,8 +74,8 @@ internal static class PortableRuntime
                 }
             }
             // Left by a start beside another version, once nothing holds them.
-            if (dir == paths.RuntimeDir)
-                foreach (var old in Directory.EnumerateDirectories(paths.DataDir, "runtime-*"))
+            if (dir == home)
+                foreach (var old in Directory.EnumerateDirectories(paths.DataDir, $"{folder}-*"))
                     try { Directory.Delete(old, recursive: true); }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }

@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Added
+- **`sloperator-cli` for scripts and AI agents.** `publish.ps1 -Cli` and `publish.sh --cli` build it as one small
+  file. Put next to Sloperator, it runs a task with the app's settings. `--quiet` prints only the answer and
+  where the full log is, and `--help` explains every option.
 
 ## [1.6.0] - 2026-12-05
 ### Added
