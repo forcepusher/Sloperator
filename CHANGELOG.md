@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Its commands run apart from Sloperator, so the system ends only that program. The agent is also told what
   each command left running and how much memory it takes, so it can close what it no longer needs.
 
+### Fixed
+- **Clicks on KDE Plasma under Wayland land on the exact pixel.** They were up to one pixel low and to the right
+  towards the bottom and right of the screen, and a click on the very spot of the one before could go nowhere.
+
 ## [1.6.0] - 2026-12-05
 ### Added
 - **Linux.** Sloperator runs in X11 sessions and on KDE Plasma under Wayland: it sees the screen and the

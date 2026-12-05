@@ -5913,6 +5913,18 @@ in and check; a second end stands. It is the one end-of-answer nudge kept after 
 27 October, and only for this case. Same base and bench: 94 first and 107 in the end (13 of 18 misses
 fixed), against 96 and 104 without it; no trial ended as done after a miss, against four.
 
+A check on typing (`TypeCheck`, the whole screen before and after `type_text`) was written and dropped
+(2026-12-05). The run that asked for it: `sloperator-cli` with Kilo's free Nemotron 3.5 Super VL, KDE Plasma on
+Wayland at 1536x960, typing into a Sloperator window's message box (y about 821 to 870). The model clicked at y 876
+to 878, under the box, nine times over two runs, after zooms that showed the box and with y 845 given in the task;
+the click brought the window forward, so the click check said nothing, the text went nowhere, and the model said it
+had sent it. Sloperator's own share was under a pixel (see Linux: the uinput pointer), the rest the model's. The
+check counted 3 changed pixels anywhere as the text showing, so a blinking caret, a clock, or Sloperator's own
+window ticking its tool card (in the screenshots on Linux) would have hidden nearly every miss; making it work
+(changes near the box only, Sloperator's windows left out, measured on a live screen) was more than a weak model's
+miss was worth. Knowing whether a text box has the focus was looked at too: AT-SPI is off on the laptop
+(`org.a11y.Status.IsEnabled` false), and KWin's `activeClientSupportsTextInput` misses XWayland windows.
+
 What was left was finding, not aiming: one code among some 200 cells of a table, a word among
 paragraphs, which Qwen looked for zoom by zoom and often gave up on. `find_text` reads the screen
 with Windows' own text recognition (`WindowsTextReader`: Windows.Media.Ocr through WinRT's ABI, like
@@ -8258,7 +8270,16 @@ can be seen and used, and the platform's name tells the model so).
   cache was rebuilt (2026-11-29). Refused, it takes them with
   Spectacle (`spectacle -b -n -f -o`), slower. Coordinates are KWin's logical pixels.
   Input is two uinput devices, a keyboard and an absolute pointer like a VM's tablet whose axes KWin
-  maps onto its whole workspace. Text goes as key presses: under Wayland a program can't send a
+  maps onto its whole workspace. A point goes as the axis value for 0.4 of the way into its logical pixel, value =
+  (x + 0.4) * 65536 / width, which KWin reads back as value * width / 65536. Scaled by width - 1 until 2026-12-05,
+  the pointer went x / (width - 1) px right and down, nearly a pixel at the far edge: measured on the laptop
+  (1536x960) by moving it and asking KWin where it is (`LinuxPlatformTests.Kde_pointer_lands_on_the_logical_pixel_it_is_sent_to`,
+  `BB_DESKTOP_TESTS=1`), 54 of 85 points came back a pixel off (y 600 as 601, 850 as 851, 878 as 879, x 1152
+  as 1153), and none after. Not the pixel's very middle: KWin rounds the position it reports, and x.5 went either
+  way. The kernel drops an axis value the device already has, so a move to the value last sent went nowhere,
+  the pointer staying where the user had moved it since (the first move to (0, 0), the device's starting value,
+  didn't happen): a value equal to the last is now sent after one beside it. KWin pushes the pointer 1 px back
+  out of a screen corner ((0, 0) read as (1, 1)), the corner's action (Overview) and not the mapping. Text goes as key presses: under Wayland a program can't send a
   character, only keys, so each character is typed with the keys of a layout that has it
   (`Keys`: US English and Russian), switched to through `org.kde.keyboard` for it and back after.
   `/dev/uinput` is root's by default: the README says how to give it to the input group.

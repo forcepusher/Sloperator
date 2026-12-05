@@ -34,7 +34,7 @@ internal interface IKeyboardLayouts
 internal sealed unsafe class UinputInput : IInputController, IDisposable
 {
     private const int ClickHoldMs = 50;
-    private const int AxisMax = 65535;
+    internal const int AxisMax = 65535;
 
     private readonly object _gate = new();
     private readonly int _keyboard;
@@ -43,6 +43,9 @@ internal sealed unsafe class UinputInput : IInputController, IDisposable
     private readonly Func<(int X, int Y)?> _cursor;
     private readonly IKeyboardLayouts? _layouts;
     private (int X, int Y) _lastMove;
+
+    /// <summary>The axis values last sent; the device starts at 0, 0.</summary>
+    private int _sentX, _sentY;
 
     /// <summary>Whether virtual devices can be made: /dev/uinput is there and writable.</summary>
     public static bool Available => File.Exists("/dev/uinput") && Libc.Access("/dev/uinput", Libc.W_OK) == 0;
@@ -120,15 +123,39 @@ internal sealed unsafe class UinputInput : IInputController, IDisposable
         lock (_gate)
         {
             var d = _desktop();
-            Emit(_pointer, EV_ABS, ABS_X, Scale(x - d.X, d.Width));
-            Emit(_pointer, EV_ABS, ABS_Y, Scale(y - d.Y, d.Height));
+            var (ax, ay) = (Scale(x - d.X, d.Width), Scale(y - d.Y, d.Height));
+            // The kernel drops an axis value the device already has, so the pointer, moved by the user since,
+            // stayed where they left it: the very first move to (0, 0) went nowhere (2026-12-05). One step
+            // beside it first makes the value new.
+            if (ax == _sentX || ay == _sentY)
+            {
+                Emit(_pointer, EV_ABS, ABS_X, ax == _sentX ? Beside(ax) : ax);
+                Emit(_pointer, EV_ABS, ABS_Y, ay == _sentY ? Beside(ay) : ay);
+                Sync(_pointer);
+            }
+            Emit(_pointer, EV_ABS, ABS_X, ax);
+            Emit(_pointer, EV_ABS, ABS_Y, ay);
             Sync(_pointer);
+            (_sentX, _sentY) = (ax, ay);
             _lastMove = (x, y);
         }
         Thread.Sleep(10); // the compositor moves the pointer on its next frame
     }
 
-    private static int Scale(int at, int span) => span <= 1 ? 0 : (int)Math.Clamp(Math.Round((double)at * AxisMax / (span - 1)), 0, AxisMax);
+    /// <summary>
+    /// The axis value for logical pixel <paramref name="at"/> of <paramref name="span"/>: inside that pixel, a little
+    /// short of its middle, as KWin reads it back (value * span / (max + 1)). Scaled by span - 1 before, KWin put the
+    /// pointer up to 0.9 px right of and below the point, a whole pixel from about two thirds of the way across
+    /// (y 878 of 960 landed at 878.9 and KWin said 879; measured on the laptop, 1536x960 logical, 2026-12-05).
+    /// Not its very middle: KWin rounds the position it gives back, which at x.5 goes either way.
+    /// </summary>
+    internal static int Scale(int at, int span) =>
+        span <= 0 ? 0 : (int)Math.Clamp(Math.Round((at + InPixel) * (AxisMax + 1) / span), 0, AxisMax);
+
+    /// <summary>Where in its pixel a point is aimed (0 its left or top edge, 1 the next pixel's).</summary>
+    internal const double InPixel = 0.4;
+
+    private static int Beside(int value) => value > 0 ? value - 1 : value + 1;
 
     public void MouseDown(MouseButton button) => Button(button, true);
 
