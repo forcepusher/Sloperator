@@ -51,6 +51,8 @@ public class PromptCacheTests
         // The dialog closes when clicked: a click that changed nothing would get the miss check's question.
         var platform = new FakePlatform { Desktop = new RawImage(200, 100, new byte[200 * 100 * 4]) };
         platform.OnClick = p => Array.Fill(p.Desktop!.Bgra, (byte)0xFF);
+        // The text shows where it is typed: text that showed nowhere would get the typing check's question.
+        platform.OnType = p => { for (var i = 0; i < 40; i++) p.Desktop!.Bgra[(30 * 200 + 20 + i) * 4] ^= 0xFF; };
 
         foreach (var (message, stopAfter, ended) in new (string, TimeSpan?, AgentStopReason)[]
         {

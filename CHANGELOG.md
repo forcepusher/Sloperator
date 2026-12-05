@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   file. Put next to Sloperator, it runs a task with the app's settings. `--quiet` prints only the answer and
   where the full log is, and `--help` explains every option.
 
+### Fixed
+- **Typing that goes nowhere is noticed.** When nothing on screen changes after the agent types (the click
+  before it missed the text box), it is told the text isn't there, and asked to check before it says it's done.
+- **Clicks on KDE Plasma under Wayland land on the exact pixel.** They were up to one pixel low and to the right
+  towards the bottom and right of the screen, and a click on the very spot of the one before could go nowhere.
+
 ## [1.6.0] - 2026-12-05
 ### Added
 - **Linux.** Sloperator runs in X11 sessions and on KDE Plasma under Wayland: it sees the screen and the

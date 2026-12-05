@@ -185,6 +185,47 @@ public class ToolTests
     }
 
     [Fact]
+    public async Task Typing_that_shows_nowhere_is_reported()
+    {
+        // The miss of 2026-12-05 (KDE Plasma on Wayland, 1536x960 logical): Kilo's free Nemotron clicked at (400, 878),
+        // 8 px under a chat's message box. The click brought the window to the front (its title bar changed), so it
+        // wasn't a miss to the click check; the 82 characters typed next went nowhere, and the result said "Typed 82
+        // characters." The model pressed Enter and said it had sent the message.
+        const int w = 1536, h = 960;
+        var platform = new FakePlatform { ScreenBounds = new ScreenRect(0, 0, w, h), Desktop = new RawImage(w, h, new byte[w * h * 4]), Cursor = (627, 592) };
+        var ctx = Ctx(platform, settings: new AgentSettings());
+        void Flip(int x0, int y0, int width, int height)
+        {
+            for (var y = y0; y < y0 + height; y++)
+                for (var x = x0; x < x0 + width; x++)
+                    platform.Desktop!.Bgra[(y * w + x) * 4] ^= 255;
+        }
+        const string message = "Use run_shell to run exactly: setsid -f sleep 600 ; then reply done. Nothing else.";
+
+        platform.OnClick = _ => Flip(0, 0, w, 30); // the title bar of the window brought to the front
+        var click = await new MouseClickTool().ExecuteAsync(new JsonObject { ["x"] = 400, ["y"] = 878 }, ctx, CancellationToken.None);
+        Assert.DoesNotContain(ClickCheck.MissedNote, click.Text);
+        var typed = await new TypeTextTool().ExecuteAsync(new JsonObject { ["text"] = message }, ctx, CancellationToken.None);
+        Assert.StartsWith("Typed 82 characters.\n" + TypeCheck.NothingNote, typed.Text);
+        Assert.True(ctx.TypedNowhere);
+        Assert.NotNull(typed.Image);
+        // So with press_keys' "type" steps.
+        var keys = await new PressKeysTool().ExecuteAsync(new JsonObject { ["sequence"] = new JsonArray("ctrl+a", "type Reports", "enter") }, ctx, CancellationToken.None);
+        Assert.Contains(TypeCheck.NothingNote, keys.Text);
+
+        // Clicked inside the box, the text shows: a few pixels of it are enough (a full stop), anywhere on the screen.
+        platform.OnType = _ => Flip(300, 845, 1, 3);
+        typed = await new TypeTextTool().ExecuteAsync(new JsonObject { ["text"] = "." }, ctx, CancellationToken.None);
+        Assert.Equal("Typed 1 characters.", typed.Text.Split('\n')[0]);
+        Assert.DoesNotContain(TypeCheck.NothingNote, typed.Text);
+        Assert.False(ctx.TypedNowhere);
+        // Keys alone, and spaces or line breaks alone, may rightly show nothing: not checked.
+        platform.OnType = null;
+        Assert.DoesNotContain(TypeCheck.NothingNote, (await new TypeTextTool().ExecuteAsync(new JsonObject { ["text"] = "  \n" }, ctx, CancellationToken.None)).Text);
+        Assert.DoesNotContain(TypeCheck.NothingNote, (await new PressKeysTool().ExecuteAsync(new JsonObject { ["keys"] = new JsonArray("ctrl", "c") }, ctx, CancellationToken.None)).Text);
+    }
+
+    [Fact]
     public void Small_screens_are_not_upscaled()
     {
         var space = new ScreenSpace(new ScreenRect(0, 0, 1024, 768), (1600, 900));

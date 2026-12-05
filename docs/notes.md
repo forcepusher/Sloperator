@@ -5913,6 +5913,30 @@ in and check; a second end stands. It is the one end-of-answer nudge kept after 
 27 October, and only for this case. Same base and bench: 94 first and 107 in the end (13 of 18 misses
 fixed), against 96 and 104 without it; no trial ended as done after a miss, against four.
 
+Typing gets the same check (`TypeCheck`): the screen before `type_text` (or a `press_keys` sequence with a
+"type" step) against the screen after it, the whole screen, rechecked after 0.5 and 1.2 s. When fewer than 3 pixels
+changed anywhere, the result says "Nothing on screen changed after typing, so the text probably went nowhere: no
+text box had the focus", tells the model to zoom in, click inside the box and type again, and to ignore it only for
+something that never shows typing (a password prompt). Text of spaces and line breaks alone, and keys alone (Ctrl+C),
+can rightly show nothing and aren't checked. Ending the run while the last text typed showed nowhere is asked once,
+like an end after a missed click (`TypedNowhereEndNote`), however many results back the typing was: in the run that
+showed the need, Enter came between them.
+
+That run (2026-12-05, `sloperator-cli`, Kilo's free Nemotron 3.5 Super VL, KDE Plasma on Wayland, the laptop's
+1920x1200 at 125%, so a 1536x960 workspace and screenshot): asked to type into a Sloperator window's message box (y
+about 821 to 870), the model clicked (400, 878). The window came to the front, a big change, so the click check had
+nothing to say; "Typed 82 characters.", "Press enter done.", and the model said it had sent the message. In a second
+run it clicked at y 876 to 878 seven times, after two zooms that showed the box and with y 845 given in the task,
+typed into nothing twice more, and got in only with a click at y 850. Sloperator's own share of that was under a
+pixel (see Linux: the uinput pointer); the rest, 6 to 8 px under the box's lower edge and some 30 px under its
+middle, was the model's. The same tool test replays it (`ToolTests.Typing_that_shows_nowhere_is_reported`).
+Knowing whether a text box has the focus, rather than comparing pictures, was looked at and left: on Linux
+AT-SPI is off on the laptop (`org.a11y.Status.IsEnabled` false; Avalonia 12 only answers on it when it's on, and
+Chromium and Electron apps need it too), so it would mean turning on accessibility for the whole desktop; KWin's
+`org.kde.kwin.VirtualKeyboard.activeClientSupportsTextInput` only covers native Wayland programs using text-input,
+not XWayland ones like Sloperator's own window. Windows' UI Automation (the focused element's patterns) could do it,
+untried; the picture check works the same everywhere, games and remote desktops included.
+
 What was left was finding, not aiming: one code among some 200 cells of a table, a word among
 paragraphs, which Qwen looked for zoom by zoom and often gave up on. `find_text` reads the screen
 with Windows' own text recognition (`WindowsTextReader`: Windows.Media.Ocr through WinRT's ABI, like
@@ -8186,7 +8210,16 @@ can be seen and used, and the platform's name tells the model so).
   cache was rebuilt (2026-11-29). Refused, it takes them with
   Spectacle (`spectacle -b -n -f -o`), slower. Coordinates are KWin's logical pixels.
   Input is two uinput devices, a keyboard and an absolute pointer like a VM's tablet whose axes KWin
-  maps onto its whole workspace. Text goes as key presses: under Wayland a program can't send a
+  maps onto its whole workspace. A point goes as the axis value for 0.4 of the way into its logical pixel, value =
+  (x + 0.4) * 65536 / width, which KWin reads back as value * width / 65536. Scaled by width - 1 until 2026-12-05,
+  the pointer went x / (width - 1) px right and down, nearly a pixel at the far edge: measured on the laptop
+  (1536x960) by moving it and asking KWin where it is (`LinuxPlatformTests.Kde_pointer_lands_on_the_logical_pixel_it_is_sent_to`,
+  `BB_DESKTOP_TESTS=1`), 54 of 85 points came back a pixel off (y 600 as 601, 850 as 851, 878 as 879, x 1152
+  as 1153), and none after. Not the pixel's very middle: KWin rounds the position it reports, and x.5 went either
+  way. The kernel drops an axis value the device already has, so a move to the value last sent went nowhere,
+  the pointer staying where the user had moved it since (the first move to (0, 0), the device's starting value,
+  didn't happen): a value equal to the last is now sent after one beside it. KWin pushes the pointer 1 px back
+  out of a screen corner ((0, 0) read as (1, 1)), the corner's action (Overview) and not the mapping. Text goes as key presses: under Wayland a program can't send a
   character, only keys, so each character is typed with the keys of a layout that has it
   (`Keys`: US English and Russian), switched to through `org.kde.keyboard` for it and back after.
   `/dev/uinput` is root's by default: the README says how to give it to the input group.

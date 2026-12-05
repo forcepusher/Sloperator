@@ -116,6 +116,65 @@ public class LinuxPlatformTests
         }
     }
 
+    /// <summary>
+    /// The uinput pointer's axis value for a logical pixel lands inside that pixel as KWin reads it back
+    /// (value * size / (max + 1), the device mapped onto its whole workspace), all the way to the far edge. Scaled by size - 1 instead, a point near the bottom of a 960 px tall workspace came out
+    /// 0.9 px lower (y 878 read back as 878.9, and KWin said 879).
+    /// </summary>
+    [Theory]
+    [InlineData(960)]
+    [InlineData(1080)]
+    [InlineData(1200)]
+    [InlineData(1536)]
+    [InlineData(2560)]
+    [InlineData(3840)]
+    public void Uinput_axis_values_land_inside_the_pixel_asked_for(int size)
+    {
+        for (var at = 0; at < size; at++)
+        {
+            var back = (double)Sloperator.Platform.Linux.Uinput.UinputInput.Scale(at, size) * size / (Sloperator.Platform.Linux.Uinput.UinputInput.AxisMax + 1);
+            Assert.True(Math.Abs(back - (at + Sloperator.Platform.Linux.Uinput.UinputInput.InPixel)) < 0.05, $"{at} of {size} comes back as {back:0.###}");
+        }
+    }
+
+    /// <summary>
+    /// Opt-in (BB_DESKTOP_TESTS=1, under KDE Plasma on Wayland; moves the real pointer, clicks nothing): the
+    /// pointer goes where it is told, read back from KWin, over the whole screen and near its bottom edge,
+    /// where the message box of a chat sits.
+    /// </summary>
+    [Fact]
+    public void Kde_pointer_lands_on_the_logical_pixel_it_is_sent_to()
+    {
+        Assert.SkipWhen(Environment.GetEnvironmentVariable("BB_DESKTOP_TESTS") is null, "Set BB_DESKTOP_TESTS=1 to run (moves the real pointer).");
+        var platform = new LinuxPlatform();
+        Assert.SkipUnless(platform.Kind == LinuxPlatform.Session.KdeWayland, "KDE Plasma on Wayland only.");
+        var screen = platform.Screen.GetScreens()[0];
+        var start = platform.Input.GetCursorPosition();
+        var misses = new List<string>();
+        try
+        {
+            foreach (var fx in new[] { 0.0, 0.001, 0.26, 0.5, 0.75, 1.0 })
+                foreach (var y in new[] { 0, 1, 2, 3, 100, 300, 479, 480, 481, 600, 821, 845, 850, 870, 878, 900, 950, screen.Height - 2, screen.Height - 1 })
+                {
+                    var x = screen.X + (int)Math.Min(screen.Width - 1, fx * screen.Width);
+                    // A corner is KWin's screen edge: it pushes the pointer 1 px back out ((0, 0) read as (1, 1)) and
+                    // may start what the corner does (Overview).
+                    if ((x == screen.X || x == screen.X + screen.Width - 1) && (y == 0 || y == screen.Height - 1))
+                        continue;
+                    platform.Input.MoveMouse(x, screen.Y + y);
+                    Thread.Sleep(40);
+                    var got = platform.Input.GetCursorPosition();
+                    if (got != (x, screen.Y + y))
+                        misses.Add($"({x}, {screen.Y + y}) -> ({got.X}, {got.Y})");
+                }
+        }
+        finally
+        {
+            platform.Input.MoveMouse(start.X, start.Y);
+        }
+        Assert.True(misses.Count == 0, $"{screen.Width}x{screen.Height}: {misses.Count} off: " + string.Join(", ", misses));
+    }
+
     private static void Run(string exe, params string[] args)
     {
         var psi = new ProcessStartInfo(exe);

@@ -1800,6 +1800,31 @@ public class AgentSessionTests
     }
 
     [Fact]
+    public async Task Ending_after_text_that_showed_nowhere_is_asked_to_check_once()
+    {
+        // The run of 2026-12-05: a click under the message box, the text typed into nothing, Enter, "Done". The click
+        // changed the screen (the window came to the front), the typing didn't; the end comes two results later.
+        var server = new ScriptedServer(Sse.ToolCall("c1", "mouse_click", """{"x":100,"y":90}"""),
+            Sse.ToolCall("c2", "type_text", """{"text":"hello"}"""), Sse.ToolCall("c3", "press_keys", """{"keys":["enter"]}"""),
+            Sse.Text("Done: typed and sent."), Sse.Text("It isn't there; I couldn't type it."), Sse.Text("(not asked)"));
+        var settings = new AgentSettings { ScreenshotAfterActions = true, Approval = ApprovalMode.AskRisky };
+        var platform = new FakePlatform { Desktop = new RawImage(200, 100, new byte[200 * 100 * 4]) };
+        platform.OnClick = p => { for (var i = 0; i < 200 * 10; i++) p.Desktop!.Bgra[i * 4] ^= 255; };
+        var ctx = new ToolContext { Platform = platform, Settings = settings, WorkingDirectory = Path.GetTempPath() };
+        var client = new OpenAiChatClient(new HttpClient(server), "http://test", null);
+        var session = new AgentSession(client, new ChatRequestOptions(), ToolRegistry.CreateDefault(includeScreenTools: true), ctx, "system prompt");
+        var observer = new RecordingObserver();
+
+        await session.RunAsync("type hello into the box and send it", observer, CancellationToken.None);
+
+        Assert.Equal(AgentStopReason.Completed, observer.StopReason);
+        Assert.Equal(5, server.Requests.Count); // asked once; the second end stands
+        Assert.Equal(AgentSession.TypedNowhereEndNote, LastText(server.Requests[4]));
+        Assert.Contains(observer.Notices, n => n.Contains("showed nowhere"));
+        Assert.DoesNotContain(observer.Notices, n => n.Contains("last click changed nothing"));
+    }
+
+    [Fact]
     public async Task A_reply_that_announces_a_step_without_its_call_ends_the_run()
     {
         // Whether a reply looks finished isn't guessed: nothing is sent in the user's place.

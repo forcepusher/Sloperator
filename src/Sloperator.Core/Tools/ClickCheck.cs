@@ -162,6 +162,82 @@ internal sealed class ClickCheck
         return false;
     }
 
+    /// <summary>Pixels that differ between two pictures of a screen, counted up to <paramref name="enough"/>; a new size counts as enough.</summary>
+    internal static long CountChanged(RawImage before, RawImage after, long enough)
+    {
+        if (after.Width != before.Width || after.Height != before.Height)
+            return enough;
+        long changed = 0;
+        for (var y = 0; y < after.Height; y++)
+        {
+            var row = y * after.Stride;
+            for (var x = 0; x < after.Width; x++)
+                if (Changed(before.Bgra, after.Bgra, row + x * 4) && ++changed >= enough)
+                    return changed;
+        }
+        return changed;
+    }
+
     private static bool Changed(byte[] a, byte[] b, int i) =>
         Math.Abs(a[i] - b[i]) > Threshold || Math.Abs(a[i + 1] - b[i + 1]) > Threshold || Math.Abs(a[i + 2] - b[i + 2]) > Threshold;
+}
+
+/// <summary>
+/// Notices typing that changed nothing on screen: no text box had the focus, so the keys went nowhere, and
+/// "Typed 82 characters" read as if the text were there. Kilo's free Nemotron clicked 8 px under a chat's message
+/// box, which only brought its window to the front, typed, pressed Enter and said it was done (2026-12-05). The
+/// screen is compared before and after: typed text that shows anywhere, a few pixels of it, counts.
+/// </summary>
+internal sealed class TypeCheck
+{
+    /// <summary>Changed pixels that count as the text showing: a full stop in small type is a handful.</summary>
+    private const int Pixels = 3;
+
+    /// <summary>When nothing has changed yet, how long to keep looking for a slow window (a remote desktop).</summary>
+    private static readonly TimeSpan[] Rechecks = [TimeSpan.FromMilliseconds(500), TimeSpan.FromMilliseconds(700)];
+
+    /// <summary>How a typing result starts telling the model nothing showed; the agent looks for it too.</summary>
+    internal const string NothingNote = "Nothing on screen changed after typing";
+
+    /// <summary>The whole note added to the result.</summary>
+    internal const string Note = NothingNote + ", so the text probably went nowhere: no text box had the focus. Don't take it as typed. " +
+                                 "Zoom in on the box, click inside it (aim at its middle), check that it took the focus, and type again. " +
+                                 "Ignore this only if what you typed into never shows typing (a password prompt in a terminal).";
+
+    private readonly ScreenRect _screen;
+    private readonly RawImage _before;
+
+    private TypeCheck(ScreenRect screen, RawImage before)
+    {
+        _screen = screen;
+        _before = before;
+    }
+
+    /// <summary>
+    /// Remembers the screen before typing <paramref name="text"/>; null when the check is off or the text has nothing
+    /// to show (spaces and line breaks alone: a caret moved in its off phase shows nothing either).
+    /// </summary>
+    public static TypeCheck? Start(ToolContext ctx, string text)
+    {
+        if (!ClickCheck.Enabled || !ctx.Settings.ScreenshotAfterActions || string.IsNullOrWhiteSpace(text))
+            return null;
+        var screen = ctx.GetScreenSpace().Screen;
+        return new(screen, ctx.Platform.Screen.Capture(screen, includeCursor: false));
+    }
+
+    /// <summary>After typing (and the usual pause for the UI): whether nothing changed, rechecking for a slow reaction.</summary>
+    public async Task<bool> NothingShowedAsync(ToolContext ctx, CancellationToken ct)
+    {
+        if (Showed(ctx.Platform.Screen.Capture(_screen, includeCursor: false)))
+            return false;
+        foreach (var delay in Rechecks)
+        {
+            await Task.Delay(delay, ct).ConfigureAwait(false);
+            if (Showed(ctx.Platform.Screen.Capture(_screen, includeCursor: false)))
+                return false;
+        }
+        return true;
+    }
+
+    internal bool Showed(RawImage after) => ClickCheck.CountChanged(_before, after, Pixels) >= Pixels;
 }

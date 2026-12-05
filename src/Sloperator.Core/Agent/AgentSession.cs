@@ -437,6 +437,8 @@ public sealed partial class AgentSession(
                                                                 m.Parts?.Any(p => p.Text?.Contains(text, StringComparison.Ordinal) == true) == true);
         var cutOffs = 0;
         var missChecked = false;
+        var typedChecked = false;
+        toolContext.TypedNowhere = false;
         var (planWork, planChecked) = (false, false);
         // The plan nudge (see PlanNote): steps so far without a plan, whether the run needs no asking any more, whether
         // it was asked, whether it was told to carry on after stopping at its plan, whether it made a plan call, and
@@ -559,6 +561,15 @@ public sealed partial class AgentSession(
                         missChecked = true;
                         observer.OnNotice("The last click changed nothing on screen; asked the model to check it before finishing.");
                         History.Add(ChatMessage.User(MissedEndNote));
+                        continue;
+                    }
+                    // Ending after text that showed nowhere, however many steps ago: Kilo's free Nemotron typed after a
+                    // click that missed its box, pressed Enter, and said it had sent it (2026-12-05).
+                    if (!typedChecked && toolContext.TypedNowhere)
+                    {
+                        typedChecked = true;
+                        observer.OnNotice("The last text typed showed nowhere on screen; asked the model to check it before finishing.");
+                        History.Add(ChatMessage.User(TypedNowhereEndNote));
                         continue;
                     }
                     // The turn ended on the plan's last step: the bar is done, without asking. Haiku 5.5 set now to 5
@@ -847,6 +858,11 @@ public sealed partial class AgentSession(
     internal const string MissedEndNote =
         "[Sloperator] Your last click changed nothing on screen, so it probably missed, yet you ended there. Zoom in on what you meant to click: " +
         "if it isn't selected or changed, click it again; if it already was, say so.";
+
+    /// <summary>A reply that ends the task while the last text it typed showed nowhere on screen.</summary>
+    internal const string TypedNowhereEndNote =
+        "[Sloperator] The last text you typed changed nothing on screen, so it probably went nowhere, yet you ended there. " +
+        "Zoom in on where it should be: if it isn't there, click inside the box and type it again; if it is, say so.";
 
     /// <summary>
     /// How long after a request the same prompt is sent again while the step's tool calls still run, so that the

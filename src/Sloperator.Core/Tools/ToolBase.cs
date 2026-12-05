@@ -120,6 +120,12 @@ public sealed class ToolContext
     /// </summary>
     public long? ClickedAtPresses { get; set; }
 
+    /// <summary>
+    /// Whether the last text typed this run (type_text, or a press_keys "type" step) changed nothing on screen, so it
+    /// went nowhere: the agent asks once before the run ends on it (see <see cref="TypeCheck"/>).
+    /// </summary>
+    internal bool TypedNowhere { get; set; }
+
     /// <summary>The run's watch on the user's input, from its first look or action until it ends; null before.</summary>
     internal IDisposable? UserWatch { get; set; }
 
