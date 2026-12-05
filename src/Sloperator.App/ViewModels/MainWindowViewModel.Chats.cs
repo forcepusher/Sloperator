@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using Sloperator.Core.Agent;
 using Sloperator.Core.Chats;
 using Sloperator.Core.Diffs;
+using Sloperator.Core.Platform;
 
 namespace Sloperator.App.ViewModels;
 
@@ -41,6 +42,8 @@ public sealed partial class MainWindowViewModel
     /// <summary>Clears the screen for another chat. A run in progress is stopped, and saved as it is unless the chat is being deleted.</summary>
     private void LeaveChat(bool save)
     {
+        // Asked about once the screen is the next chat's: what its commands left running.
+        var (leftChat, leftTitle) = (ProgramsChat, _chatTitle);
         // Left before the model read them (or before they could start a run): back in the box, with
         // their files, to send again or not, before the chat left is saved.
         if (Queued.Count > 0)
@@ -101,6 +104,8 @@ public sealed partial class MainWindowViewModel
         Plan = null;
         PlanFailed = false;
         ForgetAutoPick();
+        ShowPrograms([]);
+        AskAboutLeftPrograms(leftChat, leftTitle);
     }
 
     /// <summary>
@@ -198,6 +203,8 @@ public sealed partial class MainWindowViewModel
             LeaveChat(save: false);
             AutoChatChanged();
         }
+        else
+            AskAboutLeftPrograms(ShellGroup.ChatOf(_chats.PicturesOf(row.Id)), row.Title);
         _chatSaver.Forget(row.Id);
         _chats.Delete(row.Id);
         try { File.Delete(ChangesFile(row.Id)); }
@@ -308,6 +315,8 @@ public sealed partial class MainWindowViewModel
     {
         foreach (var row in PastChats)
             row.IsCurrent = row.Id == _chatId;
+        // The chat on screen changed (opened, new, forgotten): its programs, not the last one's.
+        RefreshPrograms();
     }
 
     /// <summary>

@@ -238,6 +238,30 @@ public interface IPlatformServices
     /// <summary>Start info for running one command string in the platform shell (no redirection set).</summary>
     ProcessStartInfo CreateShellStartInfo(string command);
 
+    /// <summary>
+    /// Start info for one command of a chat whose programs are kept in <paramref name="group"/> (see
+    /// <see cref="ShellGroup"/>), for <see cref="LeftRunning"/> to find; the plain shell where the OS has no way.
+    /// </summary>
+    ProcessStartInfo CreateShellStartInfo(string command, ShellGroup group) => CreateShellStartInfo(command);
+
+    /// <summary>
+    /// The command of <paramref name="group"/> has just started as <paramref name="process"/>: where the OS keeps
+    /// a group from outside (a job object on Windows), it is put in it now, before it can start anything.
+    /// </summary>
+    void ShellStarted(Process process, ShellGroup group) { }
+
+    /// <summary>The programs of <paramref name="group"/> still running once its shell has ended; none where they can't be found.</summary>
+    IReadOnlyList<LeftProgram> LeftRunning(ShellGroup group) => [];
+
+    /// <summary>Every program the commands of the chat <paramref name="chat"/> (a <see cref="ShellGroup.Chat"/>) have running now; none where they can't be found.</summary>
+    IReadOnlyList<LeftProgram> ChatPrograms(string chat) => [];
+
+    /// <summary>
+    /// Ends programs a chat's commands started, by their pids: asked to end first, so they can close as they
+    /// would (a virtual machine, an editor), and ended outright the ones still running a few seconds later. Blocks meanwhile.
+    /// </summary>
+    void StopPrograms(IReadOnlyList<int> pids) { }
+
     /// <summary>The OS's own video and sound decoders; null where there are none (ffmpeg stands in).</summary>
     Media.IMediaDecoder? Media => null;
 

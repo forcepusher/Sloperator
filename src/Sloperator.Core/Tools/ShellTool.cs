@@ -14,6 +14,7 @@ public sealed partial class ShellTool : Tool
     private const string UnixDescription =
         "Run a shell command with bash and return its output. " +
         "Use for launching apps (start a GUI program in the background with setsid, e.g. setsid -f kate notes.txt), system info, scripts. No interactive commands. " +
+        "The result lists what a command left running (pid, memory): end what the task no longer needs by its pid, above all big ones such as virtual machines. " +
         "Don't use sudo: it waits for a password nobody types here; tell the user the command to run instead. " +
         "Don't install software on this PC with it (pip, npm, apt) unless the task needs it here.";
 
@@ -25,6 +26,7 @@ public sealed partial class ShellTool : Tool
         // died at once: Windows PowerShell drops the quotes inside the arguments.
         "To start something that keeps running after the command (a second PowerShell), write its commands to a .ps1 file and start that with -File: " +
         "Windows PowerShell drops the quotes inside -ArgumentList. " +
+        "The result lists what a command left running (pid, memory): end what the task no longer needs by its pid, above all big ones such as virtual machines. " +
         "Don't install software on this PC with it (pip, npm, winget) unless the task needs it here.";
     public override ToolRisk Risk => ToolRisk.Risky;
     public override JsonObject Parameters => Schema(
@@ -50,7 +52,9 @@ public sealed partial class ShellTool : Tool
             return ToolResult.Error($"Not run: ending {users} by name would also close the user's own {users} windows, open before this task, " +
                                     "with any unsaved work. Close the window you opened from the window itself, or end only the processes you started by their ids.");
 
-        var psi = ctx.Platform.CreateShellStartInfo(command);
+        // Kept apart under the chat, so what it leaves running is found below (see ShellGroup).
+        var group = Platform.ShellGroup.For(ctx.ChatDirectory);
+        var psi = ctx.Platform.CreateShellStartInfo(command, group);
         psi.WorkingDirectory = cwd;
         psi.RedirectStandardOutput = true;
         psi.RedirectStandardError = true;
@@ -108,6 +112,7 @@ public sealed partial class ShellTool : Tool
         try
         {
             process.Start();
+            ctx.Platform.ShellStarted(process, group);
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
@@ -138,7 +143,7 @@ public sealed partial class ShellTool : Tool
                 ct.ThrowIfCancellationRequested();
             }
             run?.End(null, $"timed out after {timeout.TotalSeconds:0} s");
-            return ToolResult.Error($"Timed out after {timeout.TotalSeconds:0}s.\n{Snapshot()}");
+            return ToolResult.Error($"Timed out after {timeout.TotalSeconds:0}s.\n{Snapshot()}{LeftNote()}");
         }
 
         // The rest of what it printed; a program it left running keeps the pipes, so not for long.
@@ -147,7 +152,10 @@ public sealed partial class ShellTool : Tool
             FlushBinary();
         run?.End(process.ExitCode);
         ct.ThrowIfCancellationRequested();
-        return new ToolResult($"Exit code {process.ExitCode}\n{Snapshot()}", IsError: process.ExitCode != 0);
+        return new ToolResult($"Exit code {process.ExitCode}\n{Snapshot()}{LeftNote()}", IsError: process.ExitCode != 0);
+
+        // What the command left running: the model started it, so it is told, to end it once done with it.
+        string LeftNote() => Platform.LeftProgram.Describe(ctx.Platform.LeftRunning(group)) is { } note ? "\n" + note : "";
 
         string Snapshot()
         {

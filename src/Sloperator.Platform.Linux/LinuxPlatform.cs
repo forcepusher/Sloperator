@@ -145,9 +145,19 @@ public sealed class LinuxPlatform : IPlatformServices
     /// <summary>Bash where there is one (every desktop distribution), sh otherwise.</summary>
     public ProcessStartInfo CreateShellStartInfo(string command)
     {
-        var shell = File.Exists("/bin/bash") ? "/bin/bash" : "/bin/sh";
-        return new ProcessStartInfo(shell) { ArgumentList = { "-c", command } };
+        return new ProcessStartInfo(Shell) { ArgumentList = { "-c", command } };
     }
+
+    /// <summary>The command in a systemd scope of its own, in its chat's slice (see <see cref="ChatScopes"/>).</summary>
+    public ProcessStartInfo CreateShellStartInfo(string command, ShellGroup group) => ChatScopes.StartInfo(Shell, command, group);
+
+    public IReadOnlyList<LeftProgram> LeftRunning(ShellGroup group) => ChatScopes.LeftRunning(group);
+
+    public IReadOnlyList<LeftProgram> ChatPrograms(string chat) => ChatScopes.ChatPrograms(chat);
+
+    public void StopPrograms(IReadOnlyList<int> pids) => ChatScopes.Stop(pids);
+
+    private static string Shell => File.Exists("/bin/bash") ? "/bin/bash" : "/bin/sh";
 
     internal static bool OnPath(string exe) =>
         (Environment.GetEnvironmentVariable("PATH") ?? "").Split(':').Any(d => d.Length > 0 && File.Exists(Path.Combine(d, exe)));
