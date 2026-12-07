@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [1.6.1] - 2026-12-08
 ### Added
 - **`sloperator-cli` for scripts and AI agents.** `publish.ps1 -Cli` and `publish.sh --cli` build it as one small
   file. Put next to Sloperator, it runs a task with the app's settings. `--quiet` prints only the answer and
@@ -14,14 +16,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   lot. Click it for the list, with Stop on each one. When you leave or delete such a chat, Sloperator asks
   whether to stop them or keep them running.
 
+### Changed
+- **Updates** is the first section in Settings → General, and **Text recognition** the last in Settings → Advanced.
+
 ### Fixed
 - **Linux: a program the agent started no longer takes Sloperator down when the PC runs out of memory.**
   Its commands run apart from Sloperator, so the system ends only that program. The agent is also told what
   each command left running and how much memory it takes, so it can close what it no longer needs.
-
-### Fixed
 - **Clicks on KDE Plasma under Wayland land on the exact pixel.** They were up to one pixel low and to the right
   towards the bottom and right of the screen, and a click on the very spot of the one before could go nowhere.
+- **Reopening a long chat from History keeps the original and later prompts.** Trimming old tool work from the
+  window no longer drops those prompts from the saved chat.
 - **Programs you chose to keep running are still listed after restarting Sloperator.** Reopening their chat brings
   back the running-programs chip and its Stop controls.
 
@@ -1354,7 +1359,8 @@ The first release.
 - A command-line runner, and benchmarks: desktop tasks, 2048 and Unity 2048, clicks, a sysadmin
   lab, a chat stand-in lab and ComfyUI requests.
 
-[unreleased]: https://github.com/forcepusher/Sloperator/compare/1.6.0...HEAD
+[unreleased]: https://github.com/forcepusher/Sloperator/compare/1.6.1...HEAD
+[1.6.1]: https://github.com/forcepusher/Sloperator/compare/1.6.0...1.6.1
 [1.6.0]: https://github.com/forcepusher/Sloperator/compare/1.5.1...1.6.0
 [1.5.1]: https://github.com/forcepusher/Sloperator/compare/1.5.0...1.5.1
 [1.5.0]: https://github.com/forcepusher/Sloperator/compare/1.4.0...1.5.0
