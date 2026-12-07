@@ -89,7 +89,7 @@ if (quiet)
 }
 var settings = new SettingsStore(paths).Load();
 #if WINDOWS
-IPlatformServices platform = new Sloperator.Platform.Windows.WindowsPlatform();
+IPlatformServices platform = new Sloperator.Platform.Windows.WindowsPlatform(paths.RunningProgramsDir);
 #elif LINUX
 IPlatformServices platform = new Sloperator.Platform.Linux.LinuxPlatform();
 #else

@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - **Clicks on KDE Plasma under Wayland land on the exact pixel.** They were up to one pixel low and to the right
   towards the bottom and right of the screen, and a click on the very spot of the one before could go nowhere.
+- **Programs you chose to keep running are still listed after restarting Sloperator.** Reopening their chat brings
+  back the running-programs chip and its Stop controls.
 
 ## [1.6.0] - 2026-12-05
 ### Added

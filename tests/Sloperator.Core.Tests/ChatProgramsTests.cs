@@ -54,5 +54,81 @@ public class ChatProgramsTests
             platform.StopPrograms(platform.ChatPrograms(chat).Select(p => p.Pid).ToList());
         }
     }
+
+#if WINDOWS
+    [Fact]
+    public async Task A_kept_program_is_found_again_after_the_platform_restarts()
+    {
+        var stateDirectory = Path.Combine(Path.GetTempPath(), $"sloperator-programs-{Guid.NewGuid():N}");
+        var chatDirectory = Path.Combine(Path.GetTempPath(), $"test-{Guid.NewGuid():N}"[..20]);
+        var chat = ShellGroup.ChatOf(chatDirectory);
+        var pid = 0;
+        var first = new Sloperator.Platform.Windows.WindowsPlatform(stateDirectory);
+        try
+        {
+            var ctx = new ToolContext { Platform = first, Settings = new AgentSettings(), WorkingDirectory = Path.GetTempPath(), ChatDirectory = chatDirectory };
+            var result = await new ShellTool().ExecuteAsync(new JsonObject
+            {
+                ["command"] = "Start-Process ping -ArgumentList '-n','120','127.0.0.1' -WindowStyle Hidden; 'started'",
+            }, ctx, CancellationToken.None);
+            Assert.False(result.IsError, result.Text);
+            pid = Assert.Single(first.ChatPrograms(chat)).Pid;
+        }
+        finally
+        {
+            first.Dispose(); // the last job handle goes, as it does when Sloperator exits; the ping stays
+        }
+
+        try
+        {
+            using (var alive = Process.GetProcessById(pid))
+                Assert.False(alive.HasExited);
+            using var restarted = new Sloperator.Platform.Windows.WindowsPlatform(stateDirectory);
+            var program = Assert.Single(restarted.ChatPrograms(chat));
+            Assert.Equal(pid, program.Pid);
+            Assert.Equal("PING", program.Name, ignoreCase: true);
+            restarted.StopPrograms([pid]);
+            Assert.Empty(restarted.ChatPrograms(chat));
+        }
+        finally
+        {
+            try
+            {
+                using var left = Process.GetProcessById(pid);
+                if (!left.HasExited)
+                    left.Kill();
+            }
+            catch (ArgumentException) { }
+            if (Directory.Exists(stateDirectory))
+                Directory.Delete(stateDirectory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void A_remembered_pid_with_another_start_time_is_not_listed()
+    {
+        var stateDirectory = Path.Combine(Path.GetTempPath(), $"sloperator-programs-{Guid.NewGuid():N}");
+        var chat = $"test_{Guid.NewGuid():N}";
+        Directory.CreateDirectory(stateDirectory);
+        using var ping = Process.Start(new ProcessStartInfo("ping")
+        {
+            ArgumentList = { "-n", "120", "127.0.0.1" },
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        })!;
+        try
+        {
+            File.WriteAllText(Path.Combine(stateDirectory, chat + ".programs"), $"{ping.Id} 1{Environment.NewLine}");
+            using var platform = new Sloperator.Platform.Windows.WindowsPlatform(stateDirectory);
+            Assert.Empty(platform.ChatPrograms(chat));
+        }
+        finally
+        {
+            if (!ping.HasExited)
+                ping.Kill();
+            Directory.Delete(stateDirectory, recursive: true);
+        }
+    }
+#endif
 }
 #endif

@@ -7,13 +7,16 @@ using static Sloperator.Platform.Windows.Native;
 namespace Sloperator.Platform.Windows;
 
 [SupportedOSPlatform("windows")]
-public sealed class WindowsPlatform : IPlatformServices
+public sealed class WindowsPlatform : IPlatformServices, IDisposable
 {
     private readonly WindowsInputController _input = new();
     private readonly WindowsInputOverlay _overlay = new();
+    private readonly ChatJobs _jobs;
 
-    public WindowsPlatform()
+    /// <param name="runningProgramsDirectory">Where kept programs are remembered for a later run; null to keep them only for this run.</param>
+    public WindowsPlatform(string? runningProgramsDirectory = null)
     {
+        _jobs = new ChatJobs(runningProgramsDirectory);
         // Coordinates must be physical pixels. The app manifest already asks for this;
         // calling it again is harmless and covers hosts without the manifest (tests, tools).
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -192,13 +195,16 @@ public sealed class WindowsPlatform : IPlatformServices
     }
 
     /// <summary>The chat's commands in a job object of its own (see <see cref="ChatJobs"/>).</summary>
-    public void ShellStarted(Process process, ShellGroup group) => ChatJobs.Assign(process, group);
+    public void ShellStarted(Process process, ShellGroup group) => _jobs.Assign(process, group);
 
-    public IReadOnlyList<LeftProgram> LeftRunning(ShellGroup group) => ChatJobs.LeftRunning(group);
+    public IReadOnlyList<LeftProgram> LeftRunning(ShellGroup group) => _jobs.LeftRunning(group);
 
-    public IReadOnlyList<LeftProgram> ChatPrograms(string chat) => ChatJobs.ChatPrograms(chat);
+    public IReadOnlyList<LeftProgram> ChatPrograms(string chat) => _jobs.ChatPrograms(chat);
 
     public void StopPrograms(IReadOnlyList<int> pids) => ChatJobs.Stop(pids);
+
+    /// <summary>Releases this run's job handles; the programs in them keep running.</summary>
+    public void Dispose() => _jobs.Dispose();
 
     public ProcessStartInfo CreateShellStartInfo(string command)
     {

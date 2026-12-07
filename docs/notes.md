@@ -6019,18 +6019,27 @@ same, so a chat's commands go into a job object of its own, `Local\Sloperator-ch
 the PowerShell it started to the platform at once (`ShellStarted`), which assigns it to the job: PowerShell
 takes a few hundred milliseconds to start before it runs the command, so it is in before it can start
 anything, and what it starts after is in the job too, Start-Process and all. The job has no kill-on-close:
-a program the user kept outlives Sloperator, and the job by its name while they keep it (a later run opens it
-with `OpenJobObjectW`; not checked). What a command left running is the job's processes
-(`JobObjectBasicProcessIdList`) less those in it as the command started; a chat's programs are all of them,
-with their working set as memory and the command line from `ProcessCommandLine`. A console program's
-`conhost` is left out of the list: it goes with the program. Stop posts WM_CLOSE to each one's visible
-windows, then ends what is still there after 5 s with `Process.Kill`, so an editor that asks whether to save
-loses its unsaved work after 5 s. Not in the job: what Windows starts for a command outside it (a file opened
-in a Word already running, Store apps) and programs that break away from their job.
+a program the user kept outlives Sloperator. Closing the last handle removes the job's name even while its
+processes are still in it (reproduced with a ping on 2026-12-08), so a later run can't rely on `OpenJobObjectW`.
+Instead `SloperatorData/programs/<chat>.programs` holds each live program's pid and UTC start-time ticks, replaced
+atomically whenever the chat's programs are looked at. Live job members and remembered programs are combined;
+a remembered pid is listed only when its process's start time still matches, so a reused pid can't bring up an
+unrelated program. The next look with none left deletes the file. What a command left running is the current programs less
+those there as the command started, remembered ones included. Each has its working set as memory and command
+line from `ProcessCommandLine`. A console program's `conhost` is left out of the list: it goes with the program.
+Stop posts WM_CLOSE to each one's visible windows, then ends what is still there after 5 s with `Process.Kill`,
+so an editor that asks whether to save loses its unsaved work after 5 s. Not in the job: what Windows starts
+for a command outside it (a file opened in a Word already running, Store apps) and programs that break away
+from their job. A program a remembered program starts after Sloperator has closed isn't in the new job either.
 `ChatProgramsTests` runs a command that leaves one program (`ping` on Windows, `sleep` on Linux) and checks
 the result, the list and Stop. It passed on Linux, and on Windows 10 22H2 (Russian, in a QEMU VM, 2026-12-05)
 in 6 s: `ping` has no window, so it took the 5 s wait and `Process.Kill`. The same run found sizes written
 "6,0 GB" in a Russian Windows, to the model too: `LeftProgram.Size` writes them with a point in any language now.
+On 2026-12-08 a second Windows test disposed the platform (closing its last job handle), checked the ping was
+alive, and found and stopped it from a fresh platform; a third gave a live ping a different remembered start
+time and checked it wasn't listed. All three passed. The packaged 1.6.1 app passed the real restart too: after
+Qwen started a ping, closing Sloperator removed the job's name (`OpenJobObjectW` error 2) but not the ping;
+History brought back its chip, pid, command line and Stop button, and New chat → Stop it ended the ping.
 
 **In the window** (`MainWindowViewModel.Programs`): over the message box, a chip with the chat's programs
 (every process in its slice, or with its `SLOPERATOR_CHAT`), "3 programs running · 9.4 GB", only while

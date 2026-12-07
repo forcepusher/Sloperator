@@ -57,7 +57,7 @@ public partial class App : Application
             paths.EnsureCreated();
             // Ends with the last chat window, not with whichever window was opened first.
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-            var windows = new ChatWindows(paths, CreatePlatform(), desktop);
+            var windows = new ChatWindows(paths, CreatePlatform(paths), desktop);
             // Restarted into an update: a window for each chat the old version had open.
             var reopen = ChatWindows.ChatsToReopen(desktop.Args);
             var first = windows.Open(reopen.FirstOrDefault());
@@ -87,10 +87,10 @@ public partial class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    private static IPlatformServices CreatePlatform()
+    private static IPlatformServices CreatePlatform(Core.Settings.AppPaths paths)
     {
 #if WINDOWS
-        return new Platform.Windows.WindowsPlatform();
+        return new Platform.Windows.WindowsPlatform(paths.RunningProgramsDir);
 #elif LINUX
         return new Platform.Linux.LinuxPlatform();
 #else

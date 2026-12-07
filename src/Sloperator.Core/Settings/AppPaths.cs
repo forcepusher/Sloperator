@@ -8,6 +8,7 @@ namespace Sloperator.Core.Settings;
 ///   SloperatorData/settings.json
 ///   SloperatorData/mcp.json  (MCP servers, if any)
 ///   SloperatorData/chats/    (saved chats, one file each)
+///   SloperatorData/programs/ (process ids and start times of programs kept running, one file per chat)
 ///   SloperatorData/browser/  (profile of the headless browser web search falls back on)
 ///   SloperatorData/webview/  (profile of the Web preview panel's web view)
 ///   SloperatorData/runtime/  (native libraries unpacked by the single-file build)
@@ -52,6 +53,9 @@ public sealed class AppPaths
 
     /// <summary>Saved chats, one file each (see <see cref="Chats.ChatStore"/>).</summary>
     public string ChatsDir => Path.Combine(DataDir, "chats");
+
+    /// <summary>Process ids and start times of kept programs, one file per chat, so a later run can find them again.</summary>
+    public string RunningProgramsDir => Path.Combine(DataDir, "programs");
 
     /// <summary>Where the single-file build unpacks its native libraries.</summary>
     public string RuntimeDir => Path.Combine(DataDir, "runtime");
