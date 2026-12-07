@@ -34,6 +34,14 @@
       <TabItem Header="General">
         <ScrollViewer>
           <StackPanel Spacing="4" Margin="16,8,28,24">
+            <TextBlock Classes="h2" Text="Updates" />
+            <CheckBox IsChecked="{Binding Updates.Automatic}" Content="Check automatically"
+                      ToolTip.Tip="At start and once an hour Sloperator asks GitHub for a new version and downloads it. Off, it never contacts GitHub by itself." />
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <Button Classes="ghost" Content="Check for updates" Command="{Binding CheckForUpdatesCommand}" />
+              <TextBlock Classes="muted" VerticalAlignment="Center" Text="{Binding Updater.StatusLine}" />
+            </StackPanel>
+
             <TextBlock Classes="h2" Text="Things Sloperator should always know" />
             <TextBox Text="{Binding Agent.CustomInstructions}" AutomationProperties.Name="Things Sloperator should always know" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="100"
                      PlaceholderText="For example: my documents are in D:\Docs. Use Firefox for browsing. Answer in German." />
@@ -51,20 +59,6 @@
             <!-- No clicking blind: the mouse and keyboard only go with screenshots. -->
             <CheckBox IsChecked="{Binding Agent.EnableControl}" IsEnabled="{Binding #ScreenshotsBox.IsChecked}" Content="Enable keyboard and mouse control" />
 
-            <StackPanel Spacing="4" IsVisible="{Binding ShowsTextRecognition}">
-              <TextBlock Classes="h2" Text="Text recognition" />
-              <CheckBox IsChecked="{Binding Agent.EnableTextRecognition}" Content="Use text recognition" />
-              <Grid Classes="form" ColumnDefinitions="160,*">
-                <TextBlock Classes="label" Text="Languages" />
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" Margin="0,4">
-                  <TextBlock Text="{Binding TextRecognition}" VerticalAlignment="Center" />
-                  <Button Classes="ghost" Content="Add a language" Command="{Binding OpenLanguageSettingsCommand}"
-                          ToolTip.Tip="Opens Windows' language settings: a language added there brings its text recognition" />
-                </StackPanel>
-              </Grid>
-              <TextBlock Classes="muted" TextWrapping="Wrap"
-                         Text="Makes the model's clicks more accurate. Not used or offered when off." />
-            </StackPanel>
           </StackPanel>
         </ScrollViewer>
       </TabItem>
@@ -72,14 +66,6 @@
       <TabItem Header="Advanced">
         <ScrollViewer>
           <StackPanel Spacing="4" Margin="16,8,28,24">
-            <TextBlock Classes="h2" Text="Updates" />
-            <CheckBox IsChecked="{Binding Updates.Automatic}" Content="Check automatically"
-                      ToolTip.Tip="At start and once an hour Sloperator asks GitHub for a new version and downloads it. Off, it never contacts GitHub by itself." />
-            <StackPanel Orientation="Horizontal" Spacing="12">
-              <Button Classes="ghost" Content="Check for updates" Command="{Binding CheckForUpdatesCommand}" />
-              <TextBlock Classes="muted" VerticalAlignment="Center" Text="{Binding Updater.StatusLine}" />
-            </StackPanel>
-
             <TextBlock Classes="h2" Text="Screenshots" />
             <Grid Classes="form" ColumnDefinitions="160,*">
               <TextBlock Classes="label" Text="Screenshot size" />
@@ -131,6 +117,21 @@
                      ToolTip.Tip="Same format as Claude Desktop, LM Studio and Cursor" />
             <views:SelectableText x:Name="McpErrorText" Classes="muted error" TextWrapping="Wrap" Text="{Binding McpError}" IsVisible="{Binding HasMcpError}" />
             <views:SelectableText Classes="muted" TextWrapping="Wrap" Margin="0,4,0,0" Text="{Binding McpStatusText}" IsVisible="{Binding HasMcpStatus}" />
+
+            <StackPanel Spacing="4" IsVisible="{Binding ShowsTextRecognition}">
+              <TextBlock Classes="h2" Text="Text recognition" />
+              <CheckBox IsChecked="{Binding Agent.EnableTextRecognition}" Content="Use text recognition" />
+              <Grid Classes="form" ColumnDefinitions="160,*">
+                <TextBlock Classes="label" Text="Languages" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" Margin="0,4">
+                  <TextBlock Text="{Binding TextRecognition}" VerticalAlignment="Center" />
+                  <Button Classes="ghost" Content="Add a language" Command="{Binding OpenLanguageSettingsCommand}"
+                          ToolTip.Tip="Opens Windows' language settings: a language added there brings its text recognition" />
+                </StackPanel>
+              </Grid>
+              <TextBlock Classes="muted" TextWrapping="Wrap"
+                         Text="Makes the model's clicks more accurate. Not used or offered when off." />
+            </StackPanel>
           </StackPanel>
         </ScrollViewer>
       </TabItem>

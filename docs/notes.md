@@ -3723,9 +3723,9 @@ Servers' lists unlike the dropdowns'):
   "Nothing to save: no edits here" (until then they gave what they do, greyed or not). Wrap and
   Watch are one control (`WatchToggles`, for any `IWatchPanel`: File changes, Code editor).
 - **Settings' tabs** (the user, 2026-10-30; it had General and Advanced tabs before 17 October too):
-  General (the instructions, Notifications, Safety, Text recognition) and Advanced
-  (Updates, Screenshot size, Auto model since 2026-11-12, Cost estimates, System prompt, MCP servers); the instructions and Updates went first on 2026-10-31,
-  as the user asked. One shared `TabControl` style: headers 20 SemiBold, the
+  General (Updates, the instructions, Notifications, Safety) and Advanced
+  (Screenshot size, Auto model since 2026-11-12, Cost estimates, System prompt, MCP servers, Text recognition); the instructions went first on 2026-10-31,
+  and Updates moved to General's start and Text recognition to Advanced's end on 2026-12-08, as the user asked. One shared `TabControl` style: headers 20 SemiBold, the
   first one's word 16 in from the window's edge, where each tab's text starts; the Fluent yellow line
   under the picked one. Save with a broken MCP list turns to Advanced. Fluent sets the strip's margin
   in a `[TabStripPlacement=Top]` style, which outranks a selector without a condition (the header sat
@@ -5933,7 +5933,7 @@ place the text is, in screenshot coordinates, with the line it is in; failing th
 closest to it (within a third of its letters, with O/0 and l/I/1 taken as one), since Windows read
 "VY-643" in a table as "w-643". The screen is read twice, enlarged 1.5 and 2.5 times, and both
 readings kept: on six 12 px Segoe UI codes 1.5x read all six, 2x to 5x read "VY" as "w", 1x missed
-two. Each call takes 100 to 300 ms. Settings → General → Use text recognition (on by default,
+two. Each call takes 100 to 300 ms. Settings → Advanced → Use text recognition (on by default,
 `AgentSettings.EnableTextRecognition`) takes find_text and its prompt line away when off. Where no
 OCR language is installed the tool has the model offer the user, every time it comes up (the user's
 choice, not once a chat), to install the pack of their own language, skip it for now, or turn text
@@ -5955,7 +5955,7 @@ was answered. Clicking No on that prompt (error 1223) leaves it uninstalled and 
 It is one inline command (`-Command`), which an execution policy never stops (only script files);
 `-ExecutionPolicy Bypass` is passed all the same. Tried on the laptop (30 October 2026) with its OCR
 packs removed: the offer came, the install ran once the user allowed it, and find_text read 139 lines
-in the same run; Settings → General → Text recognition lists the languages Windows reads
+in the same run; Settings → Advanced → Text recognition lists the languages Windows reads
 (`ITextReader.Languages`, from `OcrEngine.AvailableRecognizerLanguages`), or "Not installed", and beside them
 Add a language, which opens `ms-settings:regionlanguage`: each language added there brings its OCR (shown
 only with none installed until 2026-10-31, when the user wanted adding one always to be an option). On the click
@@ -7873,7 +7873,7 @@ not the thumbprint: a renewed certificate keeps the subject. Plain P/Invoke (Lib
 `X509Certificate2` over the CERT_CONTEXT, which HTTPS already brings in: no package, trim-safe.
 - Rejected (unsigned, invalid, another publisher): `<exe>.new` is deleted, the version goes to
   `SloperatorData/update-rejected.txt`, and that version isn't downloaded again; a later one is. The
-  windows' line shows nothing; Settings → Advanced → Updates says "Sloperator 1.2.0 couldn't be verified",
+  windows' line shows nothing; Settings → General → Updates says "Sloperator 1.2.0 couldn't be verified",
   and `SloperatorData/errors.log` has why ("it is not validly signed (0x800B0100), the running exe is signed
   by CN=…").
 - Couldn't be checked (no revocation answer, the file couldn't be read: 0x8007xxxx): the download is
@@ -7904,7 +7904,7 @@ A folder Sloperator can't write to (Program Files, a locked folder; a file made 
 tells) gets no download: the line says "Sloperator 1.2.0 is out" with **Download**, the release's
 page. Only the single-file exe publish.ps1 makes (the one with the embedded runtime) updates itself:
 a debug or folder build would be replaced by a lone exe; there, **Check for updates** says so and
-nothing checks by itself. Settings → Advanced → Updates has **Check automatically**, on by default,
+nothing checks by itself. Settings → General → Updates has **Check automatically**, on by default,
 and **Check for updates** (checks now) with one line beside it, `Updater.StatusLine`: the running version
 (the exe's file version the checks compare against), then what the last check found. "Version 1.2.0"
 before any check, then "Version 1.2.0 · Checking…", "Version 1.2.0 · Up to date", the ready or out
