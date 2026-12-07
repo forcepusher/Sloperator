@@ -97,6 +97,49 @@ public class ChatStoreTests : IDisposable
     }
 
     [Fact]
+    public void A_long_run_that_lost_its_first_user_entry_recovers_the_prompt_without_duplicating_later_messages()
+    {
+        const string original = "Research why the game fails to load on iOS.";
+        const string later = "Compare iPad with iPhone.";
+        var store = new ChatStore(_dir);
+        store.Save(new SavedChat
+        {
+            Id = "affected",
+            Title = original,
+            Entries =
+            [
+                new ChatEntry { Kind = ChatEntryKind.Tool, CallId = "auto", Name = "Auto", State = "Done" },
+                new ChatEntry { Kind = ChatEntryKind.Assistant, Text = "I’ll investigate." },
+                new ChatEntry { Kind = ChatEntryKind.User, Text = later, Ids = ["later"] },
+                new ChatEntry { Kind = ChatEntryKind.Assistant, Text = "Compared both." },
+            ],
+            History =
+            [
+                new ChatMessage
+                {
+                    Role = ChatRole.User,
+                    FromUser = true,
+                    Sent = ["first"],
+                    Content = original + "\n\n[The user attached this file:]\n- C:\\work\\churn.xlsx (a .xlsx file, 94 KB)\n\n[Sloperator] Before you started, Auto took a first look.",
+                },
+                new ChatMessage { Role = ChatRole.Assistant, Content = "I’ll investigate." },
+                new ChatMessage { Role = ChatRole.User, FromUser = true, Sent = ["later"], Content = later },
+                new ChatMessage { Role = ChatRole.Assistant, Content = "Compared both." },
+            ],
+        });
+
+        var loaded = store.Load("affected")!;
+        Assert.Equal(original, loaded.Entries[0].Text);
+        Assert.Equal(["first"], loaded.Entries[0].Ids);
+        Assert.Equal([original, later], loaded.Entries.Where(e => e.Kind == ChatEntryKind.User).Select(e => e.Text!).ToArray());
+        Assert.Equal("Compared both.", loaded.Entries[^1].Text);
+
+        // Reopening the repaired copy doesn't add the original a second time.
+        store.Save(loaded);
+        Assert.Equal(2, store.Load("affected")!.Entries.Count(e => e.Kind == ChatEntryKind.User));
+    }
+
+    [Fact]
     public void Times_read_back_and_a_chat_saved_before_them_has_none()
     {
         var store = new ChatStore(_dir);

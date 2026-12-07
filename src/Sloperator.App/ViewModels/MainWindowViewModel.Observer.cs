@@ -12,24 +12,35 @@ public sealed partial class MainWindowViewModel
     // ---- IAgentObserver (called from the agent thread) -------------------------------
 
     // A run can last hours. The model's context is kept in check by context resets; the chat
-    // view is kept in check here so memory stays flat: old entries are dropped and only recent
-    // screenshots keep their thumbnails.
+    // view is kept in check here so its work doesn't grow without end: old work entries are dropped
+    // and only recent screenshots keep their thumbnails. User prompts stay: dropping one also took
+    // it out of the next save, so a long run reopened from History without its original request.
     private const int MaxChatItems = 400;
     private const int MaxThumbnails = 30;
 
     private void TrimChat()
     {
-        while (Items.Count > MaxChatItems)
-        {
-            Items[0].DisposePreviews();
-            Items[0].Fold?.Drop(Items[0]);
-            Items.RemoveAt(0);
-        }
+        TrimItems(Items);
         foreach (var old in Items.OfType<ToolCallItem>().Where(t => t.HasScreenshot).SkipLast(MaxThumbnails).ToList())
         {
             old.Screenshot?.Dispose();
             old.Screenshot = null;
             old.ScreenshotData = null;
+        }
+    }
+
+    /// <summary>Caps a long run's work in the view, never the user's messages that its saves must keep.</summary>
+    internal static void TrimItems(IList<ChatItemViewModel> items)
+    {
+        while (items.Count > MaxChatItems)
+        {
+            // A chat of more than 400 messages of the user's simply stays over the cap: losing one
+            // from the saved chat is worse than the few extra bubbles, and new work still trims.
+            if (items.FirstOrDefault(i => i is not UserMessageItem) is not { } old)
+                break;
+            old.DisposePreviews();
+            old.Fold?.Drop(old);
+            items.Remove(old);
         }
     }
 

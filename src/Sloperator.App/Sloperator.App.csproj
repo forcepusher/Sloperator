@@ -52,6 +52,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Sloperator.App.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Sloperator.Core\Sloperator.Core.csproj" />
     <ProjectReference Include="..\Sloperator.Platform.Windows\Sloperator.Platform.Windows.csproj" Condition="$([MSBuild]::IsOSPlatform('Windows'))" />
     <ProjectReference Include="..\Sloperator.Platform.Linux\Sloperator.Platform.Linux.csproj" Condition="$([MSBuild]::IsOSPlatform('Linux'))" />

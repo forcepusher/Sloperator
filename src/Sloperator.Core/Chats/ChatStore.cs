@@ -249,6 +249,7 @@ public sealed partial class ChatStore(string dir)
             if (chat is null)
                 return null;
             chat.Id = id;
+            RecoverFirstUserEntry(chat);
             // The pictures back from the chat's folder, as the model was shown them.
             foreach (var m in chat.History.Where(m => m.Parts is not null))
                 m.Parts = m.Parts!.Select(p => p.File is not { } name ? p : ReadPicture(id, name) is { } bytes ? p with { ImageBytes = bytes }
@@ -260,6 +261,43 @@ public sealed partial class ChatStore(string dir)
             return null;
         }
     }
+
+    /// <summary>
+    /// A long run's view trim used to remove user entries from later saves too. Their model messages
+    /// survived, so put back a missing first prompt when opening such a chat. The saved entry's own
+    /// files, panel cards and time are not recoverable; the prompt itself is, before the generated
+    /// attachment list and Auto's notes. Saving the reopened chat makes the repair permanent.
+    /// </summary>
+    private static void RecoverFirstUserEntry(SavedChat chat)
+    {
+        if (chat.History.FirstOrDefault(m => m.FromUser) is not { } first)
+            return;
+        var text = TextOf(first);
+        bool Kept(ChatEntry entry)
+        {
+            if (entry.Kind != ChatEntryKind.User)
+                return false;
+            if (first.Sent is { Count: > 0 } sent && entry.Ids is { Count: > 0 } ids)
+                return ids.Any(sent.Contains);
+            var typed = Agent.UserInput.Tidy(entry.Text ?? "");
+            return typed.Length > 0 && text.StartsWith(typed, StringComparison.Ordinal);
+        }
+        if (chat.Entries.Any(Kept))
+            return;
+        // The user's words precede these generated sections (see UserInput.ToMessage). Without an
+        // attachment list, Auto's context has this marker. Other panel context can't be told apart
+        // from typed text in an old file, so leaving it visible is safer than cutting the prompt.
+        foreach (var marker in new[] { "\n\n[The user attached ", "\n\n[Sloperator] " })
+            if (text.IndexOf(marker, StringComparison.Ordinal) is >= 0 and var at)
+                text = text[..at];
+        text = text.TrimEnd();
+        if (text.Length == 0)
+            return;
+        chat.Entries.Insert(0, new ChatEntry { Kind = ChatEntryKind.User, Text = text, Ids = first.Sent?.ToList() });
+    }
+
+    private static string TextOf(ChatMessage message) =>
+        (message.Parts is { Count: > 0 } parts ? parts[0].Text : message.Content) ?? "";
 
     /// <summary>
     /// Writes the chat's new pictures into its folder, then the chat; the chat through a temporary
