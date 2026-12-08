@@ -5,10 +5,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
-### Fixed
-- **Stopping or deleting a chat cleans up its remembered running programs.** Stop removes ended programs from the saved state immediately; deleting a chat discards its state whether you stop or keep its programs.
-- **The running-programs button has a meaningful accessibility name** instead of its layout container's name.
-- **Long running-program lists scroll** instead of pushing later rows and the message box out of the window.
 
 ## [1.6.1] - 2026-12-08
 ### Added
@@ -24,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Updates** is the first section in Settings → General, and **Text recognition** the last in Settings → Advanced.
 
 ### Fixed
+- **Stopping or deleting a chat cleans up its remembered running programs.** Stop removes ended programs from the
+  saved state immediately; deleting a chat discards its state whether you stop or keep its programs.
+- **The running-programs button has a meaningful accessibility name** instead of its layout container's name.
+- **Long running-program lists scroll** instead of pushing later rows and the message box out of the window.
 - **Linux: a program the agent started no longer takes Sloperator down when the PC runs out of memory.**
   Its commands run apart from Sloperator, so the system ends only that program. The agent is also told what
   each command left running and how much memory it takes, so it can close what it no longer needs.
