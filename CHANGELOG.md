@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Fixed
+- **Stopping or deleting a chat cleans up its remembered running programs.** Stop removes ended programs from the saved state immediately; deleting a chat discards its state whether you stop or keep its programs.
+- **The running-programs button has a meaningful accessibility name** instead of its layout container's name.
+- **Long running-program lists scroll** instead of pushing later rows and the message box out of the window.
 
 ## [1.6.1] - 2026-12-08
 ### Added

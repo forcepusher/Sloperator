@@ -1,4 +1,8 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Threading;
 using Sloperator.App.ViewModels;
+using Sloperator.App.Views;
 using Sloperator.Core.Platform;
 using Xunit;
 
@@ -34,6 +38,46 @@ public sealed class LeftChatQuestionTests
 
         await new LeftChatQuestion("x", Left, pids => { stopped = pids; return Task.CompletedTask; }).KeepCommand.ExecuteAsync(null);
         Assert.Null(stopped);
+    }
+
+    [Fact]
+    public void Many_program_rows_scroll_and_leave_the_message_box_in_the_window()
+    {
+        HeadlessApp.Run(() =>
+        {
+            var main = new MainWindow();
+            var scroll = main.FindControl<ScrollViewer>("ProgramsScroll")!;
+            var items = main.FindControl<ItemsControl>("ProgramsItems")!;
+            items.ItemsSource = Enumerable.Range(1, 20)
+                .Select(pid => new RunningProgramRow(new LeftProgram(pid, "PING", 4L << 20, "ping -n 600 127.0.0.1"), _ => { }))
+                .ToArray();
+            var input = main.FindControl<Border>("InputRow")!;
+            var inputStack = (StackPanel)input.Child!;
+            Control programPanel = scroll;
+            while (programPanel.Parent != inputStack)
+                programPanel = (Control)programPanel.Parent!;
+            var composer = inputStack.Children.Last();
+            foreach (var child in inputStack.Children)
+                child.IsVisible = child == programPanel || child == composer;
+            for (var parent = scroll.Parent as Control; parent is not null && parent != input; parent = parent.Parent as Control)
+                parent.IsVisible = true;
+            ((Panel)input.Parent!).Children.Remove(input);
+            var window = new Window { Width = 900, Height = 793, Content = input };
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+
+            Assert.True(scroll.Extent.Height > scroll.Viewport.Height, $"Extent {scroll.Extent.Height}, viewport {scroll.Viewport.Height}");
+            Assert.True(scroll.Viewport.Height <= 320, $"The list took {scroll.Viewport.Height} DIP");
+            Assert.True(input.IsEffectivelyVisible && input.Bounds.Height > 0, "The message box was pushed out of the window");
+            Assert.True(input.Bounds.Bottom <= window.ClientSize.Height, $"The message box ended at {input.Bounds.Bottom} in a {window.ClientSize.Height} DIP window; scroll bounds {scroll.Bounds}; input {input.Bounds}");
+
+            scroll.Offset = new Vector(0, scroll.Extent.Height);
+            window.UpdateLayout();
+            Assert.True(scroll.Offset.Y > 0, "The later program rows could not be scrolled into view");
+            window.Close();
+            return true;
+        });
     }
 
     [Fact]

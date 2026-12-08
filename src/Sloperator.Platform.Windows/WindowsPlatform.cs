@@ -201,7 +201,9 @@ public sealed class WindowsPlatform : IPlatformServices, IDisposable
 
     public IReadOnlyList<LeftProgram> ChatPrograms(string chat) => _jobs.ChatPrograms(chat);
 
-    public void StopPrograms(IReadOnlyList<int> pids) => ChatJobs.Stop(pids);
+    public void ForgetChatPrograms(string chat) => _jobs.ForgetChat(chat);
+
+    public void StopPrograms(IReadOnlyList<int> pids) => _jobs.StopAndForget(pids);
 
     /// <summary>Releases this run's job handles; the programs in them keep running.</summary>
     public void Dispose() => _jobs.Dispose();

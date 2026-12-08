@@ -72,6 +72,28 @@ internal sealed class ChatJobs(string? stateDirectory) : IDisposable
     public IReadOnlyList<LeftProgram> ChatPrograms(string chat) =>
         Current(chat, Job(chat, make: false) is not 0 and var job ? job : 0);
 
+    /// <summary>Forgets a deleted chat's remembered processes; Keep running leaves the processes themselves alone.</summary>
+    public void ForgetChat(string chat)
+    {
+        if (StateFile(chat) is not { } file)
+            return;
+        try { File.Delete(file); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary>Stops the programs, then refreshes every saved chat so stopped pids don't outlive their list.</summary>
+    public void StopAndForget(IReadOnlyList<int> pids)
+    {
+        Stop(pids);
+        if (stateDirectory is null)
+            return;
+        string[] files;
+        try { files = Directory.GetFiles(stateDirectory, "*.programs"); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return; }
+        foreach (var file in files)
+            ChatPrograms(Path.GetFileNameWithoutExtension(file));
+    }
+
     /// <summary>Lets the processes run, as ending Sloperator does, but releases this run's handles to their jobs.</summary>
     public void Dispose()
     {

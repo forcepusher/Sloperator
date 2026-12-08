@@ -256,6 +256,9 @@ public interface IPlatformServices
     /// <summary>Every program the commands of the chat <paramref name="chat"/> (a <see cref="ShellGroup.Chat"/>) have running now; none where they can't be found.</summary>
     IReadOnlyList<LeftProgram> ChatPrograms(string chat) => [];
 
+    /// <summary>Discards the remembered process ids of a deleted chat, without ending the processes.</summary>
+    void ForgetChatPrograms(string chat) { }
+
     /// <summary>
     /// Ends programs a chat's commands started, by their pids: asked to end first, so they can close as they
     /// would (a virtual machine, an editor), and ended outright the ones still running a few seconds later. Blocks meanwhile.

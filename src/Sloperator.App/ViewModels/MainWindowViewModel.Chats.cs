@@ -198,13 +198,16 @@ public sealed partial class MainWindowViewModel
         // The pictures pasted into it go with it; files dropped on the window were the user's own and stay.
         var pasted = (_chats.Load(row.Id)?.Entries ?? []).Where(e => e.Kind == ChatEntryKind.User).SelectMany(e => e.Files ?? [])
             .Where(f => string.Equals(Path.GetDirectoryName(f), _paths.PastedDir, StringComparison.OrdinalIgnoreCase)).ToList();
+        var programChat = ShellGroup.ChatOf(_chats.PicturesOf(row.Id));
         if (row.Id == _chatId)
         {
             LeaveChat(save: false);
             AutoChatChanged();
         }
         else
-            AskAboutLeftPrograms(ShellGroup.ChatOf(_chats.PicturesOf(row.Id)), row.Title);
+            AskAboutLeftPrograms(programChat, row.Title);
+        // The question has its pids now; a deleted chat can't be reopened to look them up again.
+        _platform.ForgetChatPrograms(programChat);
         _chatSaver.Forget(row.Id);
         _chats.Delete(row.Id);
         try { File.Delete(ChangesFile(row.Id)); }

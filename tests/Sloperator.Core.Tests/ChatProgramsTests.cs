@@ -88,6 +88,7 @@ public class ChatProgramsTests
             Assert.Equal(pid, program.Pid);
             Assert.Equal("PING", program.Name, ignoreCase: true);
             restarted.StopPrograms([pid]);
+            Assert.False(File.Exists(Path.Combine(stateDirectory, chat + ".programs")));
             Assert.Empty(restarted.ChatPrograms(chat));
         }
         finally
@@ -101,6 +102,36 @@ public class ChatProgramsTests
             catch (ArgumentException) { }
             if (Directory.Exists(stateDirectory))
                 Directory.Delete(stateDirectory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Deleting_a_chat_forgets_its_programs_without_stopping_them()
+    {
+        var stateDirectory = Path.Combine(Path.GetTempPath(), $"sloperator-programs-{Guid.NewGuid():N}");
+        var chat = $"test_{Guid.NewGuid():N}";
+        Directory.CreateDirectory(stateDirectory);
+        using var ping = Process.Start(new ProcessStartInfo("ping")
+        {
+            ArgumentList = { "-n", "120", "127.0.0.1" },
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        })!;
+        try
+        {
+            var file = Path.Combine(stateDirectory, chat + ".programs");
+            File.WriteAllText(file, $"{ping.Id} {ping.StartTime.ToUniversalTime().Ticks}{Environment.NewLine}");
+            using var platform = new Sloperator.Platform.Windows.WindowsPlatform(stateDirectory);
+            Assert.Single(platform.ChatPrograms(chat));
+            platform.ForgetChatPrograms(chat);
+            Assert.False(File.Exists(file));
+            Assert.False(ping.HasExited);
+        }
+        finally
+        {
+            if (!ping.HasExited)
+                ping.Kill();
+            Directory.Delete(stateDirectory, recursive: true);
         }
     }
 

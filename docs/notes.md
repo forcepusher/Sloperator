@@ -6028,7 +6028,10 @@ unrelated program. The next look with none left deletes the file. What a command
 those there as the command started, remembered ones included. Each has its working set as memory and command
 line from `ProcessCommandLine`. A console program's `conhost` is left out of the list: it goes with the program.
 Stop posts WM_CLOSE to each one's visible windows, then ends what is still there after 5 s with `Process.Kill`,
-so an editor that asks whether to save loses its unsaved work after 5 s. Not in the job: what Windows starts
+so an editor that asks whether to save loses its unsaved work after 5 s. It then refreshes every saved chat's
+list immediately: a stopped pid no longer waits for that chat to be opened again before its file goes. Deleting
+a chat deletes its state file once the Stop/Keep question has captured the pids, whichever answer it gets;
+Keep running ends nothing, but the deleted chat can never be reopened to use those ids. Not in the job: what Windows starts
 for a command outside it (a file opened in a Word already running, Store apps) and programs that break away
 from their job. A program a remembered program starts after Sloperator has closed isn't in the new job either.
 `ChatProgramsTests` runs a command that leaves one program (`ping` on Windows, `sleep` on Linux) and checks
@@ -6037,15 +6040,28 @@ in 6 s: `ping` has no window, so it took the 5 s wait and `Process.Kill`. The sa
 "6,0 GB" in a Russian Windows, to the model too: `LeftProgram.Size` writes them with a point in any language now.
 On 2026-12-08 a second Windows test disposed the platform (closing its last job handle), checked the ping was
 alive, and found and stopped it from a fresh platform; a third gave a live ping a different remembered start
-time and checked it wasn't listed. All three passed. The packaged 1.6.1 app passed the real restart too: after
+time and checked it wasn't listed. A fourth checked that forgetting a deleted chat removes its state file
+without ending its ping, and the restart test checks Stop removes the file before another lookup. All four passed.
+The packaged 1.6.1 app passed the real restart too: after
 Qwen started a ping, closing Sloperator removed the job's name (`OpenJobObjectW` error 2) but not the ping;
 History brought back its chip, pid, command line and Stop button, and New chat → Stop it ended the ping.
+The cleanup changes were retested through the real fixed build on 2026-12-08: the chip's accessibility name was
+its summary; a row's Stop ended its ping and removed the state file; Delete → Stop ended the ping and deleted both
+chat and state, Delete → Keep left the ping alive but still deleted the dead chat's state, and restart recovered the
+right chat, pid and Stop control. Ten programs all fitted and Stop all ended all ten. Two chat windows kept separate
+pids and state, and stopping B's ping left A's alive. Ending a ping externally while its Stop/Keep question was open,
+then choosing Stop, dismissed the question without an error and removed the state.
 
 **In the window** (`MainWindowViewModel.Programs`): over the message box, a chip with the chat's programs
 (every process in its slice, or with its `SLOPERATOR_CHAT`), "3 programs running · 9.4 GB", only while
-there are some. Its dot is the accent, red over 30% of the PC's memory (`GC.GetGCMemoryInfo().TotalAvailableMemoryBytes`),
+there are some. The summary is also the button's accessibility name, not its StackPanel's class name. Its dot is the accent, red over 30% of the PC's memory (`GC.GetGCMemoryInfo().TotalAvailableMemoryBytes`),
 a warning before the kernel ends something. A click opens the list, biggest first: name, pid, command line
-(the whole of it in the tooltip), memory, Stop; Stop all over it. It is looked at off the UI thread every
+(the whole of it in the tooltip), memory, Stop; Stop all over it. The rows scroll in a viewport at most 320 DIP
+high, with the header and Stop all outside it. Before that, 20 pings put the 11th row and message box below the
+window (the message box was at y=1592 in a 992-pixel screenshot at 125% scaling); `LeftChatQuestionTests`
+now lays out 20 rows and checks the list scrolls and the input row stays in its window. The fixed build kept
+Stop all and the message box visible, scrolled as far as the 20th ping, and Stop all ended all 20 and removed the state.
+The program list is looked at off the UI thread every
 5 s, after every run_shell call, and when the chat on screen changes; with the same pids in the same order
 the rows stay and only their memory changes, so nothing flickers under the pointer. A command in progress
 shows in it too, for the seconds it runs. Stop sends SIGTERM, so a machine or an editor closes as it

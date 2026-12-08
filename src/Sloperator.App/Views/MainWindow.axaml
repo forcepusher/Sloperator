@@ -1109,6 +1109,7 @@
              the PC's memory), opening to a list with Stop on each (see MainWindowViewModel.Programs). -->
         <StackPanel Spacing="6" IsVisible="{Binding HasRunningPrograms}">
           <Button Classes="flat" Background="{StaticResource BbChip}" CornerRadius="8" Padding="10,5" HorizontalAlignment="Left"
+                  AutomationProperties.Name="{Binding RunningSummary}"
                   Command="{Binding ToggleProgramsCommand}" ToolTip.Tip="Programs this chat's commands started that are still running">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{StaticResource BbAccent}" IsVisible="{Binding !RunningHeavy}" />
@@ -1126,22 +1127,24 @@
                 <Button DockPanel.Dock="Right" Classes="ghost small" Content="Stop all" Command="{Binding StopAllProgramsCommand}" />
                 <TextBlock Text="Left running by this chat" VerticalAlignment="Center" />
               </DockPanel>
-              <ItemsControl ItemsSource="{Binding RunningPrograms}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:RunningProgramRow">
-                    <Border BorderBrush="{StaticResource BbLine}" BorderThickness="0,1,0,0" Padding="0,7">
-                      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
-                        <StackPanel Spacing="1">
-                          <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
-                          <TextBlock Classes="muted" FontSize="12" Text="{Binding CommandLine}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding CommandLine}" />
-                        </StackPanel>
-                        <TextBlock Grid.Column="1" Text="{Binding Size}" VerticalAlignment="Center" />
-                        <Button Grid.Column="2" Classes="ghost small" Content="Stop" Command="{Binding StopCommand}" IsEnabled="{Binding !Stopping}" VerticalAlignment="Center" />
-                      </Grid>
-                    </Border>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
+              <ScrollViewer x:Name="ProgramsScroll" MaxHeight="320" VerticalScrollBarVisibility="Auto">
+                <ItemsControl x:Name="ProgramsItems" ItemsSource="{Binding RunningPrograms}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:RunningProgramRow">
+                      <Border BorderBrush="{StaticResource BbLine}" BorderThickness="0,1,0,0" Padding="0,7">
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+                          <StackPanel Spacing="1">
+                            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Classes="muted" FontSize="12" Text="{Binding CommandLine}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding CommandLine}" />
+                          </StackPanel>
+                          <TextBlock Grid.Column="1" Text="{Binding Size}" VerticalAlignment="Center" />
+                          <Button Grid.Column="2" Classes="ghost small" Content="Stop" Command="{Binding StopCommand}" IsEnabled="{Binding !Stopping}" VerticalAlignment="Center" />
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
             </StackPanel>
           </Border>
         </StackPanel>
