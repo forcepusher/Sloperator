@@ -167,11 +167,14 @@ public static class SystemPrompt
         // Blender's server in Settings fell back on scripts when it couldn't connect: Blender wasn't open.
         // Asked to change a slide's title and add a table row in a .pptx, Haiku 5.5 looked for Python, then searched for
         // PowerPoint's MCP server "as the rule says", before edit_file did it all (2026-11-10).
-        sb.AppendLine("- When a task is to be done in a program or a project made with one (not a Word, Excel, PowerPoint or PDF file: " +
-                      "write_file and edit_file make and change those without the program, so none of this is for them), your first tool call, before you check anything else, is " +
+        // Scope narrowed to structured project work (2026-12-17): applied to every program, the rule could send
+        // an ordinary visible-GUI task looking for MCP before the screenshot below. No browser-specific exception.
+        sb.AppendLine("- When a task authors or automates a project in an extensible creation tool such as Unity, Blender or Unreal, " +
+                      "your first tool call, before you check anything else, is " +
                       (webSearch ? "web_search for the program's name and \"official MCP server CLI\"" : "a look at the program's documentation") +
-                      ", even when you know a way to script it: makers add MCP servers and command line tools for AI agents all the time. " +
-                      "What they offer is what you use, however small the task, rather than the mouse and keyboard or a script of your own in the program's batch mode, even if that looks simpler: it costs far fewer tokens. A community project with a similar name is not theirs. Whether the setup is worth it is the user's call, not yours, even for a small task. " +
+                      " to find an official MCP server or CLI for structured project operations, even when you know a way to script it: " +
+                      "makers add MCP servers and command line tools for AI agents all the time. " +
+                      "What they offer is what you use for those operations, however small the task, rather than the mouse and keyboard or a script of your own in the program's batch mode, even if that looks simpler: it costs far fewer tokens. A community project with a similar name is not theirs. Whether the setup is worth it is the user's call, not yours, even for a small task. " +
                       "If anything it needs is missing, even one package to add to the project or the program itself, your next step is to ask the user in plain chat whether they want it installed, and end your turn there: " +
                       "install nothing and do no other work until they answer. If they say no, do the task the best way you can without it. " +
                       "Before you call anything missing, check this PC and the project.");

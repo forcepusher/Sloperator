@@ -1940,16 +1940,19 @@ public class AgentSessionTests
         Assert.Contains("check that it is running before you say it's set up", prompt);
         Assert.Contains("Make Word, Excel, PowerPoint and PDF files with write_file", prompt);
         Assert.Contains("add the server with mcp_servers and use its tools", prompt);
-        // The user's rule: a program's official MCP server or command line before its window, named nowhere.
+        // An official MCP server or command line comes first for structured project work, not every visible GUI task.
         var official = SystemPrompt.Build("Test OS", null, "C:\\", "", webSearch: true);
+        Assert.Contains("When a task authors or automates a project in an extensible creation tool", official);
+        Assert.Contains("to find an official MCP server or CLI for structured project operations", official);
         Assert.Contains("your first tool call, before you check anything else, is web_search", official);
         Assert.Contains("ask the user in plain chat whether they want it installed, and end your turn there", official);
         Assert.Contains("Whether the setup is worth it is the user's call, not yours, even for a small task.", official);
         Assert.Contains("Before you call anything missing, check this PC and the project.", official);
         Assert.DoesNotContain("web_search", SystemPrompt.Build("Test OS", null, "C:\\", "").Split('\n').First(l => l.Contains("your first tool call")));
-        Assert.DoesNotContain("Unity", official);
-        Assert.DoesNotContain("Unreal", official);
-        Assert.DoesNotContain("Blender", official);
+        Assert.DoesNotContain("When a task is to be done in a program or a project made with one", official);
+        Assert.Contains("Unity", official);
+        Assert.Contains("Unreal", official);
+        Assert.Contains("Blender", official);
         // A server it uses goes into Settings, not run once from a script and forgotten.
         Assert.Contains("Always go through mcp_servers, which saves the server in the user's Settings", prompt);
         // Helper files go to Sloperator's own folder, not the user's (a reminder script landed in the home folder).

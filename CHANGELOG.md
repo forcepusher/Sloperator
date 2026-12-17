@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Changed
+- **The default prompt limits MCP-first discovery to structured project authoring and automation.** Ordinary
+  visible-GUI tasks follow the screenshot-first guidance instead of requiring an official MCP server or CLI search.
 
 ## [1.6.1] - 2026-12-08
 ### Added

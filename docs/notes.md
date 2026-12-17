@@ -7631,12 +7631,33 @@ Adding tools mid-run changes the tool list, so the server works through the whol
 the system prompt, which lists the servers, changes in that same request, so the next message
 doesn't cost a second time.
 
-A rule stands first in "How to work": the first tool call of a task in a program, or in a project
-made with one, is a `web_search` for its name and "official MCP server CLI"; what the makers offer is
-used rather than the mouse and keyboard or a batch-mode script, because it costs far fewer tokens;
-anything missing, even one package to add to the project, is asked about in plain chat, and the turn
-ends there. No program is named in the prompt or in `mcp_servers`' description (the user's rule): the
-model has to find the tool, which also keeps up with what makers ship.
+A rule stands first in "How to work": the first tool call of a task that authors or automates a project
+in an extensible creation tool is a `web_search` for its name and "official MCP server CLI"; what the
+makers offer is used for structured project operations rather than the mouse and keyboard or a batch-mode
+script, because it costs far fewer tokens; anything missing, even one package to add to the project, is
+asked about in plain chat, and the turn ends there. Unity, Blender and Unreal name the intended scope as
+examples; the model still has to find the current official tool, which keeps up with what makers ship.
+The scope was narrowed from every program and its projects on 2026-12-17: ordinary visible-GUI work now
+falls through to the existing screenshot-first rule instead of a mandatory MCP search. This removes
+prompt pressure toward browser-control MCP without a browser-specific prohibition. The change has unit
+coverage. A live first-turn K3.1 Pro comparison on 2026-12-17 used four visible-UI tasks and three
+interleaved repetitions per arm: all 12 baseline and all 12 narrowed requests chose `screenshot`, so
+it did not reproduce premature MCP selection or show a selection improvement. An earlier eight-request
+smoke run had one narrowed-arm `playwright__browser_scroll` and screenshots for the other seven. This
+was a first-turn selection check, not a task-success or multi-turn benchmark.
+
+A saved-log replay on 2026-12-18 targeted the decision after the original run's first screenshot, where
+K3.1 Pro identified Chrome and searched for Chrome DevTools MCP. Five interleaved pairs preserved the
+history, screenshot and earlier reasoning: every baseline and every narrowed reply pursued MCP discovery;
+browser-specific discovery was 2 of 5 baseline and 1 of 5 narrowed. Including the valid one-pair smoke run,
+those browser-specific counts were 2 of 6 in each arm and every reply pursued MCP. The exact-history replay
+therefore did not establish a fix. Its prefix reasoning explicitly quoted the old universal rule, which a
+fresh run with the narrowed prompt would not have; a separate sensitivity replay removes that reasoning
+from both arms. In 20 such pairs, MCP discovery fell from 7 of 20 baseline to 0 of 20 narrowed, and
+browser-specific discovery from 4 of 20 to 0 of 20; all seven MCP cases were baseline-only in their pairs.
+This supports reduced fresh-run discovery, not repair of resumed chats carrying the old reasoning. Neither
+replay executes tools or measures task success. See `research/kimi-browser-tool-selection.md` and its JSONL
+data. The older runs below measured the earlier wording within the creation-tool cases.
 
 Real runs through the CLI on 2026-11-05, with a task naming only the program. Without the rule, Haiku
 5.5 scripted Unity and Blender in batch mode from memory. Each wording was measured: "use its official
@@ -7654,8 +7675,9 @@ nudge. One sentence naming that very reasoning, that the setup is the user's cal
 Unity 7 of 8 and 2 of 4 in a second round, so 9 of 12; Blender and Unreal asked; Haiku asked in all 4, and
 Paint went on.
 
-A document is no program for the rule: "(not a Word, Excel, PowerPoint or PDF file: write_file and edit_file make and
-change those without the program, so none of this is for them)" after its first words. Asked to change a slide's title
+Before the scope was narrowed, a document needed an explicit exception: "(not a Word, Excel, PowerPoint or PDF file: write_file and edit_file make and
+change those without the program, so none of this is for them)" after the rule's first words. The narrowed scope makes that parenthetical unnecessary.
+Asked to change a slide's title
 and add a table row in a .pptx, Haiku looked for Python and searched for PowerPoint's MCP server "as the rule says"
 before edit_file did the edits, and once stopped to ask about installing one (2026-11-10). "isn't one: write_file and
 edit_file make and change those" was enough for a title and a bullet (3 of 3 with edit_file alone) but not with the

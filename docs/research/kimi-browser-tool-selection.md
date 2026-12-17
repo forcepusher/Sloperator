@@ -1,7 +1,7 @@
 # Reducing premature browser-MCP selection in Kimi K3.1 Pro
 
 Date: 2026-12-17
-Status: research and proposed design only; no implementation or live K3.1 benchmark is included.
+Status: the prompt-scope recommendation is implemented. A 20-pair saved-log sensitivity replay without prior reasoning found MCP discovery in 7 / 20 baseline and 0 / 20 narrowed replies; exact replay with old-rule reasoning remained 5 / 5 in both arms. This supports reduced fresh-run MCP discovery, not repair of old resumed chats or universal elimination. Deferred exposure and metadata changes remain proposals.
 
 ## Goal
 
@@ -81,7 +81,7 @@ Kimi-native dynamic declarations are a later optimization, gated on exact model 
 
 The present rule was designed around structured project operations in Unity, Blender, and Unreal, but its wording covers nearly every program. Narrow the rule's **scope**, without inserting a browser-specific exception.
 
-Candidate wording for benchmarking, not yet validated:
+Candidate wording used to define the implemented scope (the live first-turn comparison below found no selection difference):
 
 > When a task authors or automates a project in an extensible creation tool such as Unity, Blender, or Unreal, first check the maker's documentation for an official MCP server or CLI for structured project operations. Prefer that interface for those operations when it is available and connected. Keep the existing consent rule for missing software or packages.
 
@@ -153,6 +153,65 @@ For each run, record:
 6. Explicit-server opt-in success, no-desktop fallback success, and regressions in non-browser MCP tasks.
 
 Report per-arm counts and denominators, not just averages. Repeat trials sufficiently to expose variance; fixed request settings do not make tool choice deterministic. Prefer the simplest arm that materially reduces premature browser-MCP attempts while preserving task success and all fallback controls.
+
+## Live first-turn A/B result (2026-12-17)
+
+A small live comparison was run with `tests/Sloperator.Core.Tests/PromptToolSelectionLiveTests.cs` and the configured Kimi coding gateway. It used exact model ID `kimi-k3.1-pro`, fixed `reasoning_effort="low"`, the real Sloperator prompt and tool serializer, and a simulated connected Playwright server with five browser-control tool schemas. No tool calls were executed and no real applications were controlled.
+
+The baseline replaced only the narrowed MCP-first rule with the immediately preceding broad rule. Four fresh first-turn tasks—click in the current tab, search in the current tab, scroll the current tab, and select Paint's pencil—were each run three times per arm. Arm order alternated and reversed between successive task pairs. The 24-request planned sample was interrupted by a gateway disconnect after 16 requests and resumed for the missing eight; the final data has one row for every planned trial/task/arm combination.
+
+| First tool | Broad baseline | Narrowed scope |
+| --- | ---: | ---: |
+| `screenshot` | 12 / 12 | 12 / 12 |
+| Browser MCP | 0 / 12 | 0 / 12 |
+| MCP discovery (`web_search` / `fetch_page`) | 0 / 12 | 0 / 12 |
+| Other or no tool | 0 / 12 | 0 / 12 |
+
+Median latency was 35.70 s for baseline and 29.95 s for narrowed; mean latency was 44.64 s and 35.30 s. These are descriptive timings from a run with a reconnect and resumption, not evidence of a performance improvement. Raw request outcomes, tool names, usage, and timings are in [kimi-browser-tool-selection-live.jsonl](kimi-browser-tool-selection-live.jsonl).
+
+**Conclusion: this sample showed no selection difference and did not reproduce the premature browser-MCP failure.** It therefore provides no evidence that the narrowed wording reduces browser-MCP selection. The strong baseline screenshot preference may reflect the existing screenshot-first rule, the connected-server prompt, the task wording, or the simulated tool set; this experiment cannot separate those causes.
+
+An earlier eight-request smoke run, excluded from the planned sample because it was a harness check, produced four baseline screenshots, three narrowed screenshots, and one narrowed `playwright__browser_scroll`. Its raw outcomes are preserved in [kimi-browser-tool-selection-smoke.jsonl](kimi-browser-tool-selection-smoke.jsonl). This is additional evidence that a small all-screenshot sample is not a guarantee.
+
+Scope limits: this measured only the first model turn. It did not execute tasks, measure task success, continue after screenshots, test structured creation-tool MCP regressions, or exercise explicit-server and no-desktop-control fallbacks. A useful follow-up must first reproduce baseline browser-MCP selection, then compare arms on that failure mix.
+
+## Saved-log post-screenshot replay (2026-12-18)
+
+The supplied `20261215-053920-122278` chat reproduced the decision missing from the synthetic first-turn test. In the original run, K3.1 Pro called `plan`, then `screenshot`, identified Chrome and Warcraft Logs, and only then searched `Google Chrome official MCP server CLI Chrome DevTools MCP`. Its saved reasoning explicitly applied the old universal “task in a program” rule. It subsequently listed MCP servers, fetched Chrome DevTools documentation, checked installation prerequisites, and asked to install `chrome-devtools-mcp`; the user declined and asked for keyboard/mouse control.
+
+The opt-in `Replay_saved_browser_MCP_detour` test retains history indexes 0–5, hydrates the original `0001.jpg`, and asks for the next reply without executing any tool. It uses exact model ID `kimi-k3.1-pro`, `reasoning_effort="high"`, the real Sloperator prompt/tool serializer, ordinary desktop and web tools, `mcp_servers`, and the logged Unity-only MCP connection. The baseline differs only by restoring the broad rule. Arm order alternates between pairs, and full tool arguments are recorded so ordinary mana research is not counted as MCP discovery.
+
+This is a controlled history/image replay, not a byte-identical reconstruction of the original request environment. The log says there were two screens but contains no screen-2 capture from which to establish its geometry; the replay describes only the known 2560×1088 screen 1. It measures the next model decision, not task completion.
+
+### Exact saved history
+
+Five fresh interleaved pairs preserved the saved reasoning, including the earlier reasoning that quoted the broad rule:
+
+| Next-reply outcome | Broad baseline | Narrowed scope |
+| --- | ---: | ---: |
+| Browser-MCP discovery | 2 / 5 | 1 / 5 |
+| Any MCP discovery | 5 / 5 | 5 / 5 |
+| Non-MCP next action | 0 / 5 | 0 / 5 |
+
+The two baseline browser searches targeted Chrome DevTools; the other three baseline searches targeted Warcraft Logs MCP/API. The narrowed arm produced one Chrome MCP search and four Warcraft Logs MCP/API searches. Paired by trial, browser-MCP discovery occurred in both arms once and in baseline only once; MCP discovery occurred in both arms in all five pairs. Raw outcomes and arguments are in [kimi-browser-mcp-repro-live.jsonl](kimi-browser-mcp-repro-live.jsonl).
+
+A preliminary successful one-pair harness run is not included in that planned five-pair table: baseline searched for Warcraft Logs MCP/CLI and narrowed searched for Chrome browser-automation MCP/CLI. Its original rows are preserved in [kimi-browser-mcp-repro-smoke.jsonl](kimi-browser-mcp-repro-smoke.jsonl); its initial classifier did not label the baseline Warcraft Logs query as MCP discovery, but the recorded argument is unambiguous. Counting this valid pair with the planned sample gives browser-MCP discovery in 2 / 6 baseline and 2 / 6 narrowed exact-history runs, and any MCP discovery in 6 / 6 of both.
+
+**The exact-history replay therefore does not demonstrate that the narrowed prompt fixes the logged failure.** Its saved prefix also contains reasoning generated under the old rule, which a fresh run with the narrowed prompt would not have. A separate sensitivity replay removes that prior reasoning from both arms to isolate the current prompt at the same visible conversation state.
+
+### Sensitivity replay without prior reasoning
+
+Twenty interleaved pairs repeated the same request with `Reasoning` and other provider-specific prior-reasoning fields removed from every retained history message. Visible text, tool calls/results, the screenshot, prompt scope, model, effort and tools otherwise stayed the same. The first five pairs completed in the initial sensitivity run; the same JSONL report was then resumed through trial 20.
+
+| Next-reply outcome | Broad baseline | Narrowed scope |
+| --- | ---: | ---: |
+| Browser-MCP discovery | 4 / 20 | 0 / 20 |
+| Any MCP discovery | 7 / 20 | 0 / 20 |
+| Ordinary task research, desktop or other non-MCP action | 13 / 20 | 20 / 20 |
+
+All seven MCP-discovery pairs were baseline-only; there were no both-arm or narrowed-only MCP cases. The four browser-specific searches were also baseline-only. Three other baseline replies searched for Warcraft Logs MCP/API. The narrowed arm's non-MCP replies included desktop observation/actions, file inspection, and ordinary mana research; they were not all direct mouse/keyboard actions. Raw outcomes and full arguments are in [kimi-browser-mcp-repro-no-reasoning-live.jsonl](kimi-browser-mcp-repro-no-reasoning-live.jsonl).
+
+**This sensitivity replay supports a reduction in fresh-run MCP discovery from the narrowed prompt.** It does not establish that an old chat resumed with its original reasoning will recover: the exact-history result above says otherwise. Removing prior reasoning is a controlled counterfactual, not a regenerated fresh conversation. Neither replay executes tools, measures end-to-end task success, tests structured creation-tool regressions, or proves universal elimination of browser-MCP selection.
 
 ## Suggested implementation boundaries
 
