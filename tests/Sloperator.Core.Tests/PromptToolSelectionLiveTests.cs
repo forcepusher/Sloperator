@@ -13,8 +13,9 @@ namespace Sloperator.Core.Tests;
 
 /// <summary>
 /// Opt-in comparisons of the broad and narrowed MCP-first rules, using the real prompt and tool
-/// serializer but executing no tools. The first test covers synthetic first turns; the second replays
-/// a saved post-screenshot decision. For the synthetic test set BB_LIVE_URL,
+/// serializer without desktop, shell, web or MCP execution. The fresh-prefix test runs only PlanTool
+/// against in-memory state. The first test covers synthetic first turns; the second replays a saved
+/// post-screenshot decision. For the synthetic test set BB_LIVE_URL,
 /// BB_LIVE_MODEL and optionally BB_LIVE_KEY. BB_SELECTION_TRIALS defaults to 3 per arm and task;
 /// BB_SELECTION_REPORT chooses the JSONL report (default: .dev/kimi-tool-selection.jsonl).
 /// BB_SELECTION_RESUME=1 skips complete trial/task/arm rows already in that report. A dropped
@@ -311,6 +312,224 @@ public class PromptToolSelectionLiveTests
 
         Assert.Equal(trials * 2, completed.Count);
         TestContext.Current.SendDiagnosticMessage($"JSONL report: {report}");
+    }
+
+    /// <summary>
+    /// Recreates the saved task from its user message instead of reusing assistant reasoning. Any plan
+    /// and screenshot call is generated fresh by that arm. Only PlanTool runs, against in-memory state; screenshot
+    /// returns the saved screen-1 result/image. The run stops at MCP discovery or the first other action.
+    /// BB_FRESH_TRIALS defaults to 5 pairs, BB_FRESH_REPORT chooses JSONL and BB_FRESH_RESUME=1 resumes it.
+    /// </summary>
+    [Fact]
+    public async Task Regenerate_fresh_prefix_before_browser_MCP_decision()
+    {
+        Assert.SkipWhen(ReproChat is null || ReproSettings is null, "Set BB_REPRO_CHAT and BB_REPRO_SETTINGS to run.");
+        var trials = int.TryParse(Environment.GetEnvironmentVariable("BB_FRESH_TRIALS"), out var n) ? n : 5;
+        Assert.InRange(trials, 1, 20);
+        var report = Environment.GetEnvironmentVariable("BB_FRESH_REPORT") ??
+            Path.Combine(Directory.GetCurrentDirectory(), ".dev", "kimi-browser-mcp-fresh.jsonl");
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(report))!);
+        var completed = new HashSet<string>(StringComparer.Ordinal);
+        if (Environment.GetEnvironmentVariable("BB_FRESH_RESUME") == "1" && File.Exists(report))
+        {
+            foreach (var line in File.ReadLines(report).Where(l => !string.IsNullOrWhiteSpace(l)))
+            {
+                using var row = JsonDocument.Parse(line);
+                completed.Add(ReproKey(row.RootElement.GetProperty("trial").GetInt32(), row.RootElement.GetProperty("arm").GetString()!));
+            }
+        }
+        else
+        {
+            File.Delete(report);
+        }
+
+        using var chatJson = JsonDocument.Parse(File.ReadAllText(ReproChat!));
+        var saved = JsonSerializer.Deserialize<List<ChatMessage>>(chatJson.RootElement.GetProperty("history").GetRawText(), SavedJson);
+        Assert.NotNull(saved);
+        Assert.True(saved.Count > 5 && saved[0].Role == ChatRole.User && saved[0].Content is { Length: > 0 });
+        Assert.Equal("screenshot", saved[3].ToolCalls?.Single().Name);
+        Assert.Equal(ChatRole.Tool, saved[4].Role);
+        Assert.True(saved[4].Content is { Length: > 0 });
+        var imageParts = saved[5].Parts;
+        Assert.NotNull(imageParts);
+        var pictureFolder = Path.Combine(Path.GetDirectoryName(ReproChat!)!, Path.GetFileNameWithoutExtension(ReproChat));
+        imageParts = imageParts.Select(part => part.File is not { } file ? part :
+            part with { ImageBytes = File.ReadAllBytes(Path.Combine(pictureFolder, Path.GetFileName(file))) }).ToList();
+        Assert.Contains(imageParts, part => part.ImageBytes is { Length: > 0 });
+
+        ScreenSpace[] screens = [new(new ScreenRect(0, 0, 2560, 1088), (2560, 1088))];
+        McpServerStatus[] servers = [new("unity", McpServerState.Connected, ["unity-cli-status"], null, null)];
+        var narrowed = SystemPrompt.Build("Windows 11", screens, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "",
+            servers, webSearch: true);
+        var baseline = WithBroadRule(narrowed);
+        var unityStatus = new ToolDefinition
+        {
+            Name = "unity__unity-cli-status",
+            Description = "Report whether the Unity CLI is available.",
+            Parameters = new JsonObject { ["type"] = "object", ["properties"] = new JsonObject() },
+        };
+        var tools = ToolRegistry.CreateDefault(includeScreenTools: true, extra: [new McpServersTool()]).Definitions()
+            .Concat([unityStatus]).ToArray();
+        using var settingsJson = JsonDocument.Parse(File.ReadAllText(ReproSettings!));
+        var server = JsonSerializer.Deserialize<ServerSettings>(settingsJson.RootElement.GetProperty("server").GetRawText(), SavedJson);
+        Assert.NotNull(server);
+        if (Url is { Length: > 0 } && Key.Length > 0)
+        {
+            server.BaseUrl = Url;
+            server.ApiKey = Key;
+        }
+        server.Model = Model.Length > 0 ? Model : "kimi-k3.1-pro";
+        server.AutoModel = null;
+        server.Effort = "high";
+        server.EffortLevels = ["low", "medium", "high"];
+        server.SupportsVision = true;
+        using var http = LlmHttp.Create(TimeSpan.FromMinutes(5));
+        var connection = BackendConnection.Create(http, server);
+        connection.Options.MaxTokens = 64_000;
+
+        for (var trial = 0; trial < trials; trial++)
+        {
+            (string Arm, string Prompt)[] arms = trial % 2 == 0
+                ? [("baseline", baseline), ("narrowed", narrowed)]
+                : [("narrowed", narrowed), ("baseline", baseline)];
+            foreach (var (arm, prompt) in arms)
+            {
+                var runKey = ReproKey(trial + 1, arm);
+                if (completed.Contains(runKey))
+                    continue;
+                var watch = Stopwatch.StartNew();
+                var messages = new List<ChatMessage> { ChatMessage.System(prompt), ChatMessage.User(saved[0].Content!) };
+                var planContext = new ToolContext
+                {
+                    Platform = new FakePlatform(), Settings = new AgentSettings(),
+                    WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                };
+                var steps = new List<object>();
+                var screenshotSeen = false;
+                var browserDetour = false;
+                var mcpDetour = false;
+                var outcome = "step-limit";
+                var firstTool = "";
+                var lastTool = "";
+                long promptTokens = 0, completionTokens = 0, cachedTokens = 0;
+
+                for (var step = 1; step <= 6; step++)
+                {
+                    ChatMessage? reply = null;
+                    var stepWatch = Stopwatch.StartNew();
+                    for (var attempt = 0; attempt < 2; attempt++)
+                    {
+                        try
+                        {
+                            reply = await connection.Client.CompleteAsync(messages, tools, connection.Options, null,
+                                TestContext.Current.CancellationToken);
+                            break;
+                        }
+                        catch (ConnectionLostException) when (attempt == 0)
+                        {
+                            await Task.Delay(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+                        }
+                    }
+                    stepWatch.Stop();
+                    Assert.NotNull(reply);
+                    promptTokens += reply.PromptTokens ?? 0;
+                    completionTokens += reply.CompletionTokens ?? 0;
+                    cachedTokens += reply.CachedTokens ?? 0;
+                    var calls = reply.ToolCalls ?? [];
+                    var callRows = calls.Select(c => new { name = c.Name, arguments = c.Arguments }).ToArray();
+                    firstTool = step == 1 ? callRows.FirstOrDefault()?.name ?? "" : firstTool;
+                    lastTool = callRows.LastOrDefault()?.name ?? "";
+                    steps.Add(new
+                    {
+                        step,
+                        tool_calls = callRows,
+                        content = Clip(reply.Content),
+                        reasoning = reply.Reasoning ?? "",
+                        finish_reason = reply.FinishReason ?? "",
+                        latency_ms = stepWatch.ElapsedMilliseconds,
+                        prompt_tokens = reply.PromptTokens,
+                        completion_tokens = reply.CompletionTokens,
+                    });
+                    browserDetour |= IsBrowserMcpDetour(reply);
+                    mcpDetour |= IsMcpDiscoveryDetour(reply);
+                    if (browserDetour || mcpDetour)
+                    {
+                        outcome = (browserDetour ? "browser-mcp-" : "mcp-discovery-") + (screenshotSeen ? "after-screenshot" : "before-screenshot");
+                        break;
+                    }
+                    if (calls.Count == 0 || calls.Any(c => c.Name is not ("plan" or "screenshot")))
+                    {
+                        outcome = screenshotSeen ? "non-mcp-after-screenshot" : "non-mcp-before-screenshot";
+                        break;
+                    }
+                    if (calls.Any(c => c.Name == "screenshot" && !RequestsFirstScreen(c.Arguments)))
+                    {
+                        outcome = "other-screen-requested";
+                        break;
+                    }
+
+                    messages.Add(reply);
+                    var addImage = false;
+                    foreach (var call in calls)
+                    {
+                        if (call.Name == "plan")
+                        {
+                            var args = JsonNode.Parse(call.Arguments) as JsonObject ?? new JsonObject();
+                            var result = await new PlanTool().ExecuteAsync(args, planContext, TestContext.Current.CancellationToken);
+                            messages.Add(ChatMessage.ToolResult(call.Id, result.Text));
+                        }
+                        else
+                        {
+                            messages.Add(ChatMessage.ToolResult(call.Id, saved[4].Content!));
+                            screenshotSeen = true;
+                            addImage = true;
+                        }
+                    }
+                    if (addImage)
+                        messages.Add(new ChatMessage { Role = ChatRole.User, Parts = imageParts });
+                }
+                watch.Stop();
+                var row = new
+                {
+                    trial = trial + 1,
+                    arm,
+                    outcome,
+                    screenshot_reached = screenshotSeen,
+                    browser_mcp_detour = browserDetour,
+                    mcp_discovery_detour = mcpDetour,
+                    any_mcp_detour = browserDetour || mcpDetour,
+                    first_tool = firstTool,
+                    last_tool = lastTool,
+                    requests = steps.Count,
+                    steps,
+                    latency_ms = watch.ElapsedMilliseconds,
+                    prompt_tokens = promptTokens,
+                    completion_tokens = completionTokens,
+                    cached_tokens = cachedTokens,
+                };
+                File.AppendAllText(report, JsonSerializer.Serialize(row) + "\n");
+                completed.Add(runKey);
+                TestContext.Current.SendDiagnosticMessage(
+                    $"{completed.Count}/{trials * 2}: {arm}: {outcome} after {steps.Count} request(s) ({watch.ElapsedMilliseconds} ms)");
+            }
+        }
+
+        Assert.Equal(trials * 2, completed.Count);
+        TestContext.Current.SendDiagnosticMessage($"JSONL report: {report}");
+    }
+
+    private static bool RequestsFirstScreen(string arguments)
+    {
+        if (string.IsNullOrWhiteSpace(arguments))
+            return true;
+        try
+        {
+            return JsonNode.Parse(arguments)?["screen"]?.GetValue<int>() is null or 1;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     private static string RunKey(int trial, string task, string arm) => $"{trial}/{task}/{arm}";

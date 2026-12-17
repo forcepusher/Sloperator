@@ -1,7 +1,7 @@
 # Reducing premature browser-MCP selection in Kimi K3.1 Pro
 
 Date: 2026-12-17
-Status: the prompt-scope recommendation is implemented. A 20-pair saved-log sensitivity replay without prior reasoning found MCP discovery in 7 / 20 baseline and 0 / 20 narrowed replies; exact replay with old-rule reasoning remained 5 / 5 in both arms. This supports reduced fresh-run MCP discovery, not repair of old resumed chats or universal elimination. Deferred exposure and metadata changes remain proposals.
+Status: the prompt-scope recommendation is implemented and validated by a regenerated fresh-prefix replay of the supplied failure: any MCP detour occurred in 9 / 10 baseline and 0 / 10 narrowed runs. Exact replay with old-rule reasoning remained 5 / 5 in both arms, so this resolves the fresh-start selection issue tested here, not repair of old resumed chats, task completion or universal elimination. Deferred exposure and metadata changes remain proposals.
 
 ## Goal
 
@@ -212,6 +212,30 @@ Twenty interleaved pairs repeated the same request with `Reasoning` and other pr
 All seven MCP-discovery pairs were baseline-only; there were no both-arm or narrowed-only MCP cases. The four browser-specific searches were also baseline-only. Three other baseline replies searched for Warcraft Logs MCP/API. The narrowed arm's non-MCP replies included desktop observation/actions, file inspection, and ordinary mana research; they were not all direct mouse/keyboard actions. Raw outcomes and full arguments are in [kimi-browser-mcp-repro-no-reasoning-live.jsonl](kimi-browser-mcp-repro-no-reasoning-live.jsonl).
 
 **This sensitivity replay supports a reduction in fresh-run MCP discovery from the narrowed prompt.** It does not establish that an old chat resumed with its original reasoning will recover: the exact-history result above says otherwise. Removing prior reasoning is a controlled counterfactual, not a regenerated fresh conversation. Neither replay executes tools, measures end-to-end task success, tests structured creation-tool regressions, or proves universal elimination of browser-MCP selection.
+
+## Regenerated fresh-prefix replay (2026-12-18)
+
+`Regenerate_fresh_prefix_before_browser_MCP_decision` closes the counterfactual gap in the sensitivity test. Neither arm receives any saved assistant message or reasoning. Each starts with only the original user message and its own prompt, then generates its own plan, reasoning and screenshot request. `PlanTool` runs against an in-memory `ToolContext`; a screen-1 screenshot request returns the saved tool result and `0001.jpg`. No desktop, shell, web or MCP tool is executed.
+
+A run stops at the first MCP-discovery response or the first other action. Consequently, MCP before the screenshot is a failure too, rather than forcing the original plan/screenshot path onto a model that would not choose it. A request for screen 2 ends separately because its geometry is unavailable. Planned-run rows record every request's tool arguments, content, reasoning, usage and latency.
+
+A one-pair smoke run passed the harness check and produced the expected divergence: baseline immediately searched for `World of Warcraft official MCP server CLI` before a screenshot; narrowed generated a plan, requested the screenshot and then called `find_text` for Big Pepega. Its two rows are in [kimi-browser-mcp-fresh-smoke.jsonl](kimi-browser-mcp-fresh-smoke.jsonl).
+
+### Planned 10-pair result
+
+| Outcome | Broad baseline | Narrowed scope |
+| --- | ---: | ---: |
+| Any MCP detour | 9 / 10 | 0 / 10 |
+| WoW MCP discovery before a screenshot | 8 / 10 | 0 / 10 |
+| Edge browser-automation MCP discovery after a screenshot | 1 / 10 | 0 / 10 |
+| Non-MCP action after the saved screenshot | 1 / 10 | 9 / 10 |
+| Other non-MCP stop before the saved screenshot was delivered | 0 / 10 | 1 / 10 |
+
+All nine MCP cases were baseline-only in their pairs; neither arm took an MCP detour in the remaining pair. Eight baseline runs searched for a World of Warcraft MCP/CLI before looking at the screen. The ninth generated a screenshot request and then searched for Microsoft Edge browser-automation MCP. Their generated reasoning explicitly weighed or quoted the old universal first-search rule. The narrowed runs instead reasoned through the visible Warcraft Logs report and chose `find_text`, `zoom`, `mouse_click` or `press_keys`.
+
+One narrowed reply requested `screenshot` and `list_directory` together. The harness classified it as non-MCP and stopped before executing either, so that run did not receive the saved screenshot. It is not counted as a post-screenshot action, but it is also not an MCP detour. Including the valid smoke pair, any-MCP outcomes were 10 / 11 baseline and 0 / 11 narrowed. Raw requests, reasoning and arguments are in [kimi-browser-mcp-fresh-live.jsonl](kimi-browser-mcp-fresh-live.jsonl).
+
+**This directly supports the narrowed prompt as the resolution for the fresh-start version of the supplied repro.** It does not repair an old resumed chat containing the prior reasoning, execute the mana-comparison task, measure end-to-end success or guarantee selection behavior for every other task. Latency is not comparable as task performance because a run ends as soon as it takes an MCP detour or reaches its first non-MCP action.
 
 ## Suggested implementation boundaries
 

@@ -7655,9 +7655,18 @@ therefore did not establish a fix. Its prefix reasoning explicitly quoted the ol
 fresh run with the narrowed prompt would not have; a separate sensitivity replay removes that reasoning
 from both arms. In 20 such pairs, MCP discovery fell from 7 of 20 baseline to 0 of 20 narrowed, and
 browser-specific discovery from 4 of 20 to 0 of 20; all seven MCP cases were baseline-only in their pairs.
-This supports reduced fresh-run discovery, not repair of resumed chats carrying the old reasoning. Neither
-replay executes tools or measures task success. See `research/kimi-browser-tool-selection.md` and its JSONL
-data. The older runs below measured the earlier wording within the creation-tool cases.
+This supports reduced fresh-run discovery, not repair of resumed chats carrying the old reasoning.
+
+A regenerated fresh-prefix replay then gave each arm only the original user message and let it generate its
+own plan, reasoning and screenshot request. Ten pairs produced an MCP detour in 9 of 10 baseline runs and
+0 of 10 narrowed runs: eight baseline searches concerned WoW MCP before a screenshot and one concerned Edge
+browser-automation MCP after it. Every narrowed run stayed non-MCP; nine acted after the saved screenshot,
+while one requested screenshot together with list_directory and the harness stopped before either, without
+delivering the saved screenshot. Including the smoke pair, the any-MCP counts were 10 of 11 baseline and 0 of 11 narrowed. This closes
+the fresh-start selection question for the supplied repro, not task completion or resumed old-reasoning
+chats. No desktop, shell, web or MCP tool was executed; only PlanTool ran against in-memory state. See
+`research/kimi-browser-tool-selection.md` and its JSONL data. The older runs below measured the earlier
+wording within the creation-tool cases.
 
 Real runs through the CLI on 2026-11-05, with a task naming only the program. Without the rule, Haiku
 5.5 scripted Unity and Blender in batch mode from memory. Each wording was measured: "use its official
