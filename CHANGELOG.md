@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [1.6.2] - 2026-12-18
 ### Changed
 - **The default prompt limits MCP-first discovery to structured project authoring and automation.** Ordinary
   visible-GUI tasks follow the screenshot-first guidance instead of requiring an official MCP server or CLI search.
@@ -1366,7 +1368,8 @@ The first release.
 - A command-line runner, and benchmarks: desktop tasks, 2048 and Unity 2048, clicks, a sysadmin
   lab, a chat stand-in lab and ComfyUI requests.
 
-[unreleased]: https://github.com/forcepusher/Sloperator/compare/1.6.1...HEAD
+[unreleased]: https://github.com/forcepusher/Sloperator/compare/1.6.2...HEAD
+[1.6.2]: https://github.com/forcepusher/Sloperator/compare/1.6.1...1.6.2
 [1.6.1]: https://github.com/forcepusher/Sloperator/compare/1.6.0...1.6.1
 [1.6.0]: https://github.com/forcepusher/Sloperator/compare/1.5.1...1.6.0
 [1.5.1]: https://github.com/forcepusher/Sloperator/compare/1.5.0...1.5.1
